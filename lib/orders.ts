@@ -21,6 +21,8 @@ export type MyOrder = OrderDetails & {
   createdAt: string
   scheduledFor?: string
   readyAt?: string
+  /** Set when the barista tapped "Delay". */
+  delayedAt?: string
 }
 
 // How often to check for status changes.
@@ -83,6 +85,18 @@ export async function placeOrder({
   return data as string
 }
 
+/** A friendly message for a failed order (the database explains closed hours and bad times). */
+export function orderErrorMessage(error: unknown) {
+  const message = (error as { message?: string } | null)?.message ?? ""
+  if (message.startsWith("CLOSED:")) {
+    return "Sorry, the coffee bar is closed right now. It's open 9am to 6pm."
+  }
+  if (message.startsWith("BAD_TIME:")) {
+    return "That time isn't available any more. Please pick a time later today between 9am and 6pm."
+  }
+  return "Sorry, we couldn't send your order. Please check your connection and try again."
+}
+
 /** This device's orders from the last day, newest first. */
 export async function getMyOrders(): Promise<MyOrder[]> {
   const { data, error } = await createClient().rpc("get_my_orders", {
@@ -95,6 +109,7 @@ export async function getMyOrders(): Promise<MyOrder[]> {
     created_at: string
     scheduled_for: string | null
     ready_at: string | null
+    delayed_at: string | null
   }
   return (data as Row[])
     .map((row) => ({
@@ -104,6 +119,7 @@ export async function getMyOrders(): Promise<MyOrder[]> {
       createdAt: row.created_at,
       scheduledFor: row.scheduled_for ?? undefined,
       readyAt: row.ready_at ?? undefined,
+      delayedAt: row.delayed_at ?? undefined,
     }))
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
 }

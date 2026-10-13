@@ -28,6 +28,8 @@ export function OrderConfirmation({
   const myOrders = useMyOrders()
   const mine = myOrders?.find((candidate) => candidate.id === orderId)
   const isReady = mine?.status === "ready"
+  // The barista tapped "Delay". Once it's ready, the ready message takes over.
+  const isDelayed = !isReady && !!mine?.delayedAt
   // The latest check no longer includes this order: it was picked up a while ago.
   const expired = myOrders !== null && !mine
   // Chime, vibrate and change the tab title when it turns ready.
@@ -67,7 +69,12 @@ export function OrderConfirmation({
       <p role="status" className="mt-2 max-w-xs text-xl font-semibold">
         {isReady ? "Your order is ready for pickup!" : "We've got your order"}
       </p>
-      {!isReady && (
+      {isDelayed && (
+        <p className="mt-3 max-w-xs rounded-2xl bg-cappuccino px-4 py-2.5 text-base">
+          Sorry, there&apos;s a short delay with your order
+        </p>
+      )}
+      {!isReady && !isDelayed && (
         <p className="mt-1 max-w-xs text-base text-muted-foreground">
           {scheduledFor
             ? `It'll be ready around ${formatDubaiTime(scheduledFor)}.`

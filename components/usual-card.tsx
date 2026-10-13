@@ -3,7 +3,8 @@
 import { useState } from "react"
 import { OrderConfirmation } from "@/components/order-confirmation"
 import { describeChoices, getDrink } from "@/lib/menu"
-import { placeOrder, useUsual, type OrderDetails } from "@/lib/orders"
+import { useOpeningStatus } from "@/lib/opening-hours"
+import { orderErrorMessage, placeOrder, useUsual, type OrderDetails } from "@/lib/orders"
 import { useUserName } from "@/lib/user-name"
 
 // "The usual" card plus the heading above the drink grid.
@@ -12,8 +13,9 @@ import { useUserName } from "@/lib/user-name"
 export function UsualSection() {
   const name = useUserName()
   const usual = useUsual(name)
+  const opening = useOpeningStatus()
   const [sending, setSending] = useState(false)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [placedId, setPlacedId] = useState<string | null>(null)
 
   const drink = usual && getDrink(usual.slug)
@@ -21,11 +23,11 @@ export function UsualSection() {
   async function orderUsual(order: OrderDetails) {
     if (!drink || !name) return
     setSending(true)
-    setError(false)
+    setError(null)
     try {
       setPlacedId(await placeOrder({ staffName: name, drink, choices: order }))
-    } catch {
-      setError(true)
+    } catch (failure) {
+      setError(orderErrorMessage(failure))
     } finally {
       setSending(false)
     }
@@ -43,16 +45,17 @@ export function UsualSection() {
             </div>
             <button
               type="button"
-              disabled={sending}
+              // "The usual" is ordered for now, so only while the coffee bar is open.
+              disabled={sending || opening !== "open"}
               onClick={() => orderUsual(usual)}
               className="shrink-0 rounded-full bg-white px-5 py-2 text-sm font-semibold text-mocha active:scale-95 disabled:opacity-70"
             >
-              {sending ? "Sending…" : "Order"}
+              {sending ? "Sending…" : opening === "open" || opening === null ? "Order" : "Closed"}
             </button>
           </div>
           {error && (
             <p role="alert" className="mt-3 rounded-xl bg-white px-3 py-2 text-sm text-espresso">
-              Sorry, we couldn&apos;t send your order. Please try again.
+              {error}
             </p>
           )}
         </section>

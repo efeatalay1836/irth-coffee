@@ -48,10 +48,12 @@ export function BaristaScreen() {
 }
 
 function Board({ now }: { now: number }) {
-  const { orders, loadFailed, live, markReady, retry } = useBaristaOrders()
+  const { orders, loadFailed, live, markReady, markDelayed, retry } = useBaristaOrders()
   const [expandedId, setExpandedId] = useState<string | null>(null)
-  // The order waiting for "Yes, it's ready" in the confirmation.
-  const [confirming, setConfirming] = useState<BaristaOrder | null>(null)
+  // The order (and action) waiting for a "yes" in the confirmation.
+  const [confirming, setConfirming] = useState<{ order: BaristaOrder; action: Action } | null>(
+    null
+  )
   const [saving, setSaving] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
 
@@ -74,22 +76,23 @@ function Board({ now }: { now: number }) {
 
   const { comingUp, nextUp, then, activeCount } = buildQueue(orders, now)
 
-  const openConfirm = (order: BaristaOrder) => {
+  const openConfirm = (order: BaristaOrder, action: Action) => {
     setSaveFailed(false)
-    setConfirming(order)
+    setConfirming({ order, action })
   }
 
-  const confirmReady = async () => {
+  const confirmAction = async () => {
     if (!confirming) return
+    const { order, action } = confirming
     setSaving(true)
-    const saved = await markReady(confirming.id)
+    const saved = action === "ready" ? await markReady(order.id) : await markDelayed(order.id)
     setSaving(false)
     if (!saved) {
       setSaveFailed(true)
       return
     }
     setConfirming(null)
-    setExpandedId(null)
+    if (action === "ready") setExpandedId(null)
   }
 
   return (
@@ -110,7 +113,7 @@ function Board({ now }: { now: number }) {
         <AllCaughtUp />
       ) : (
         <>
-          <NextUp order={nextUp} now={now} onReady={() => openConfirm(nextUp)} />
+          <NextUp order={nextUp} now={now} onAction={(action) => openConfirm(nextUp, action)} />
 
           {then.length > 0 && (
             <section className="mt-8">
@@ -125,7 +128,7 @@ function Board({ now }: { now: number }) {
                     now={now}
                     expanded={expandedId === order.id}
                     onToggle={() => setExpandedId(expandedId === order.id ? null : order.id)}
-                    onReady={() => openConfirm(order)}
+                    onAction={(action) => openConfirm(order, action)}
                   />
                 ))}
               </ul>
@@ -135,11 +138,16 @@ function Board({ now }: { now: number }) {
       )}
 
       {confirming && (
-        <ConfirmReady
-          order={confirming}
+        <ConfirmSheet
+          title={
+            confirming.action === "ready"
+              ? `Mark ${confirming.order.staffName}’s ${drinkName(confirming.order)} as ready?`
+              : "Let them know there’s a delay?"
+          }
+          confirmLabel={confirming.action === "ready" ? "Yes, it’s ready" : "Yes, let them know"}
           saving={saving}
           failed={saveFailed}
-          onConfirm={confirmReady}
+          onConfirm={confirmAction}
           onCancel={() => setConfirming(null)}
         />
       )}
@@ -168,6 +176,8 @@ function SignOut() {
 
 // ---------- Pieces ----------
 
+type Action = "ready" | "delay"
+
 function ComingUp({ orders }: { orders: BaristaOrder[] }) {
   return (
     <section className="mt-5 rounded-2xl bg-espresso px-4 py-4 text-white">
@@ -191,11 +201,11 @@ function ComingUp({ orders }: { orders: BaristaOrder[] }) {
 function NextUp({
   order,
   now,
-  onReady,
+  onAction,
 }: {
   order: BaristaOrder
   now: number
-  onReady: () => void
+  onAction: (action: Action) => void
 }) {
   return (
     <section className="mt-6 rounded-2xl border bg-card p-5">
@@ -203,7 +213,7 @@ function NextUp({
         <h2 className="font-sans text-sm font-semibold tracking-[0.2em] text-muted-foreground">
           NEXT UP
         </h2>
-        <StageLabel stage={order.stage} />
+        <Labels order={order} />
       </div>
 
       <p className="mt-3 font-heading text-5xl leading-tight font-semibold">{order.staffName}</p>
@@ -213,7 +223,7 @@ function NextUp({
 
       <p className="mt-4 text-base text-muted-foreground">{orderTiming(order, now)}</p>
 
-      <ReadyButton onClick={onReady} className="mt-5 h-16 text-xl" />
+      <ActionButtons onAction={onAction} large />
     </section>
   )
 }
@@ -223,13 +233,13 @@ function QueueRow({
   now,
   expanded,
   onToggle,
-  onReady,
+  onAction,
 }: {
   order: BaristaOrder
   now: number
   expanded: boolean
   onToggle: () => void
-  onReady: () => void
+  onAction: (action: Action) => void
 }) {
   return (
     <li className="rounded-2xl border bg-card">
@@ -244,14 +254,14 @@ function QueueRow({
           <span className="text-muted-foreground"> · </span>
           {drinkName(order)}
         </span>
-        <StageLabel stage={order.stage} />
+        <Labels order={order} />
       </button>
 
       {expanded && (
         <div className="border-t px-4 pt-1 pb-4">
           <OptionChips order={order} />
           <p className="mt-3 text-sm text-muted-foreground">{orderTiming(order, now)}</p>
-          <ReadyButton onClick={onReady} className="mt-4 h-14 text-lg" />
+          <ActionButtons onAction={onAction} />
         </div>
       )}
     </li>
@@ -276,30 +286,52 @@ function OptionChips({ order, large }: { order: BaristaOrder; large?: boolean })
   )
 }
 
-function ReadyButton({ onClick, className }: { onClick: () => void; className?: string }) {
+// A big "Ready" button with a smaller "Delay" next to it.
+function ActionButtons({
+  onAction,
+  large,
+}: {
+  onAction: (action: Action) => void
+  large?: boolean
+}) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "w-full rounded-full bg-primary font-semibold text-white transition active:scale-[0.98] active:bg-espresso",
-        className
-      )}
-    >
-      Ready
-    </button>
+    <div className={cn("flex gap-2", large ? "mt-5" : "mt-4")}>
+      <button
+        type="button"
+        onClick={() => onAction("ready")}
+        className={cn(
+          "flex-1 rounded-full bg-primary font-semibold text-white transition active:scale-[0.98] active:bg-espresso",
+          large ? "h-16 text-xl" : "h-14 text-lg"
+        )}
+      >
+        Ready
+      </button>
+      <button
+        type="button"
+        onClick={() => onAction("delay")}
+        className={cn(
+          "shrink-0 rounded-full border-2 border-mocha px-5 font-semibold text-mocha transition active:scale-[0.98] active:bg-cappuccino",
+          large ? "h-16 text-lg" : "h-14 text-base"
+        )}
+      >
+        Delay
+      </button>
+    </div>
   )
 }
 
-// "Mark Sara's Latte as ready?" — a second tap so orders aren't marked ready by accident.
-function ConfirmReady({
-  order,
+// A second tap so nothing happens by accident:
+// "Mark Sara's Latte as ready?" or "Let them know there's a delay?"
+function ConfirmSheet({
+  title,
+  confirmLabel,
   saving,
   failed,
   onConfirm,
   onCancel,
 }: {
-  order: BaristaOrder
+  title: string
+  confirmLabel: string
   saving: boolean
   failed: boolean
   onConfirm: () => void
@@ -313,12 +345,12 @@ function ConfirmReady({
       <div
         role="alertdialog"
         aria-modal="true"
-        aria-labelledby="confirm-ready-title"
+        aria-labelledby="confirm-title"
         className="w-full max-w-md rounded-3xl bg-card p-6 text-center"
         onClick={(event) => event.stopPropagation()}
       >
-        <h2 id="confirm-ready-title" className="text-3xl leading-tight font-semibold">
-          Mark {order.staffName}&apos;s {drinkName(order)} as ready?
+        <h2 id="confirm-title" className="text-3xl leading-tight font-semibold">
+          {title}
         </h2>
         {failed && (
           <p role="alert" className="mt-4 rounded-xl bg-cappuccino px-4 py-3 text-base font-medium">
@@ -332,7 +364,7 @@ function ConfirmReady({
           onClick={onConfirm}
           className="mt-6 h-16 w-full rounded-full bg-primary text-xl font-semibold text-white transition active:scale-[0.98] active:bg-espresso disabled:opacity-70"
         >
-          {saving ? "Saving…" : "Yes, it’s ready"}
+          {saving ? "Saving…" : confirmLabel}
         </button>
         <button
           type="button"
@@ -349,6 +381,20 @@ function ConfirmReady({
 const STAGE_STYLES: Record<Stage, { label: string; className: string }> = {
   new: { label: "New", className: "bg-cappuccino text-espresso" },
   ready: { label: "Ready", className: "bg-[#DDF0E1] text-[#2E6B3E]" },
+}
+
+// The stage label, plus "Delayed" if the barista tapped Delay.
+function Labels({ order }: { order: BaristaOrder }) {
+  return (
+    <span className="flex shrink-0 gap-1.5">
+      {order.delayedAt && (
+        <span className="rounded-full bg-[#FBEBC8] px-3 py-1 text-sm font-semibold text-[#7A5410]">
+          Delayed
+        </span>
+      )}
+      <StageLabel stage={order.stage} />
+    </span>
+  )
 }
 
 function StageLabel({ stage }: { stage: Stage }) {

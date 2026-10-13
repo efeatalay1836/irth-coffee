@@ -22,6 +22,8 @@ export type BaristaOrder = {
   createdAt: string
   /** When the order should be ready (ISO date string); missing if ordered for now. */
   scheduledFor?: string
+  /** Set when the barista tapped "Delay" (ISO date string). */
+  delayedAt?: string
   stage: Stage
 }
 
@@ -41,10 +43,11 @@ type OrderRow = {
   scheduled_for: string | null
   status: Stage
   created_at: string
+  delayed_at: string | null
 }
 
 const COLUMNS =
-  "id, staff_name, drink, milk, sugar, sugar_scoops, shots, scheduled_for, status, created_at"
+  "id, staff_name, drink, milk, sugar, sugar_scoops, shots, scheduled_for, status, created_at, delayed_at"
 
 function fromRow(row: OrderRow): BaristaOrder {
   return {
@@ -57,6 +60,7 @@ function fromRow(row: OrderRow): BaristaOrder {
     shots: row.shots ?? undefined,
     createdAt: row.created_at,
     scheduledFor: row.scheduled_for ?? undefined,
+    delayedAt: row.delayed_at ?? undefined,
     stage: row.status,
   }
 }
@@ -134,15 +138,34 @@ export function useBaristaOrders() {
     if (error) return false
     setOrders((current) => current?.filter((order) => order.id !== id) ?? current)
     // Tell the staff member's phone. A failed notification never undoes "ready".
-    fetch("/api/notify-ready", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderId: id }),
-    }).catch(() => {})
+    notify(id, "ready")
     return true
   }
 
-  return { orders, loadFailed, live, markReady, retry: loadAll }
+  /** Marks the order delayed (it stays in the queue). Returns false if it couldn't be saved. */
+  async function markDelayed(id: string) {
+    const delayedAt = new Date().toISOString()
+    const { error } = await supabase.from("orders").update({ delayed_at: delayedAt }).eq("id", id)
+    if (error) return false
+    setOrders(
+      (current) =>
+        current?.map((order) => (order.id === id ? { ...order, delayedAt } : order)) ?? current
+    )
+    notify(id, "delay")
+    return true
+  }
+
+  return { orders, loadFailed, live, markReady, markDelayed, retry: loadAll }
+}
+
+// Sends the staff member a push notification. Never throws: a failed
+// notification must not affect the order itself.
+function notify(orderId: string, kind: "ready" | "delay") {
+  fetch("/api/notify-ready", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ orderId, kind }),
+  }).catch(() => {})
 }
 
 // ---------- Queue rules ----------

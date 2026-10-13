@@ -13,7 +13,8 @@ import {
   type Drink,
   type Option,
 } from "@/lib/menu"
-import { dubaiTimeToday, placeOrder } from "@/lib/orders"
+import { laterTodayTimes, useOpeningStatus } from "@/lib/opening-hours"
+import { dubaiTimeToday, orderErrorMessage, placeOrder } from "@/lib/orders"
 import { useUserName } from "@/lib/user-name"
 
 type When = "now" | "later"
@@ -30,12 +31,13 @@ export function DrinkOrder({ drink }: { drink: Drink }) {
 function OrderForm({ drink }: { drink: Drink }) {
   const router = useRouter()
   const name = useUserName()
+  const opening = useOpeningStatus()
   const [choices, setChoices] = useState<Choices>({})
   const [when, setWhen] = useState<When>("now")
   const [times, setTimes] = useState<string[]>([])
   const [time, setTime] = useState("")
   const [sending, setSending] = useState(false)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [placed, setPlaced] = useState<{ id: string; scheduledFor?: string } | null>(null)
 
   const choose = <K extends keyof Choices>(key: K, value: Choices[K]) =>
@@ -48,7 +50,11 @@ function OrderForm({ drink }: { drink: Drink }) {
     (!needsScoops || !!choices.scoops) &&
     (!drink.shots || !!choices.shots)
 
-  const canPlace = ready && (when === "now" || !!time) && !sending
+  // "Now" only while open; "later" until closing time (before 9am, later is the only option).
+  const canPlace =
+    ready &&
+    !sending &&
+    (when === "later" ? !!time && opening !== "after" : opening === "open")
 
   function pickLater() {
     // Work out the times still available today when "later" is tapped.
@@ -61,12 +67,12 @@ function OrderForm({ drink }: { drink: Drink }) {
   async function sendOrder() {
     const scheduledFor = when === "later" ? dubaiTimeToday(time) : undefined
     setSending(true)
-    setError(false)
+    setError(null)
     try {
       const id = await placeOrder({ staffName: name ?? "", drink, choices, scheduledFor })
       setPlaced({ id, scheduledFor })
-    } catch {
-      setError(true)
+    } catch (failure) {
+      setError(orderErrorMessage(failure))
     } finally {
       setSending(false)
     }
@@ -149,16 +155,32 @@ function OrderForm({ drink }: { drink: Drink }) {
             ready && "shadow-[0_-8px_30px_rgba(59,42,34,0.25)]"
           )}
         >
-          <div className="flex gap-2">
-            <Pill selected={when === "now"} onClick={() => setWhen("now")}>
-              Now
-            </Pill>
-            <Pill selected={when === "later"} onClick={pickLater}>
-              Schedule for later
-            </Pill>
-          </div>
+          {opening === "after" ? (
+            <p className="rounded-2xl bg-white px-4 py-3 text-sm text-espresso">
+              The coffee bar is closed for today. Open 9am–6pm.
+            </p>
+          ) : (
+            <div className="flex gap-2">
+              <Pill
+                selected={when === "now" && opening !== "before"}
+                disabled={opening === "before"}
+                onClick={() => setWhen("now")}
+              >
+                Now
+              </Pill>
+              <Pill selected={when === "later"} onClick={pickLater}>
+                Schedule for later
+              </Pill>
+            </div>
+          )}
 
-          {when === "later" && (
+          {opening === "before" && when === "now" && (
+            <p className="mt-3 rounded-2xl bg-white px-4 py-3 text-sm text-espresso">
+              We open at 9am. Tap <strong>Schedule for later</strong> to pick a time today.
+            </p>
+          )}
+
+          {when === "later" && opening !== "after" && (
             <div className="mt-3 rounded-2xl bg-white px-4 py-3 text-espresso">
               {times.length > 0 ? (
                 <label className="flex items-center justify-between gap-3 text-sm font-medium">
@@ -177,7 +199,7 @@ function OrderForm({ drink }: { drink: Drink }) {
                 </label>
               ) : (
                 <p className="text-sm">
-                  It&apos;s too late to schedule for today. Order now instead?
+                  No more times left today — the coffee bar takes orders until 6pm.
                 </p>
               )}
             </div>
@@ -185,8 +207,7 @@ function OrderForm({ drink }: { drink: Drink }) {
 
           {error && (
             <p role="alert" className="mt-3 rounded-2xl bg-white px-4 py-3 text-sm text-espresso">
-              Sorry, we couldn&apos;t send your order. Please check your connection and try
-              again.
+              {error}
             </p>
           )}
 
@@ -196,7 +217,13 @@ function OrderForm({ drink }: { drink: Drink }) {
             onClick={sendOrder}
             className="mt-4 h-14 w-full rounded-full bg-primary text-lg font-semibold text-white transition active:scale-[0.98] active:bg-espresso disabled:opacity-50"
           >
-            {sending ? "Sending…" : when === "later" ? "Schedule order" : "Place order"}
+            {opening === "after"
+              ? "Back tomorrow at 9am"
+              : sending
+                ? "Sending…"
+                : when === "later"
+                  ? "Schedule order"
+                  : "Place order"}
           </button>
         </div>
       </div>
@@ -248,11 +275,13 @@ function OptionRow<T extends string | number>({
 
 function Pill({
   selected,
+  disabled,
   onClick,
   className,
   children,
 }: {
   selected: boolean
+  disabled?: boolean
   onClick: () => void
   className?: string
   children: React.ReactNode
@@ -261,9 +290,10 @@ function Pill({
     <button
       type="button"
       aria-pressed={selected}
+      disabled={disabled}
       onClick={onClick}
       className={cn(
-        "inline-flex h-11 items-center gap-1.5 rounded-full px-5 text-base font-medium transition active:scale-95",
+        "inline-flex h-11 items-center gap-1.5 rounded-full px-5 text-base font-medium transition active:scale-95 disabled:opacity-40",
         selected ? "bg-primary pl-4 text-white" : "bg-white text-espresso",
         className
       )}
@@ -287,22 +317,3 @@ function Pill({
   )
 }
 
-// Every 15 minutes from ~15 minutes from now until 23:45, in Dubai time.
-// Returned as "HH:MM" strings, e.g. "14:30".
-function laterTodayTimes() {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Dubai",
-    hour: "numeric",
-    minute: "numeric",
-    hourCycle: "h23",
-  }).formatToParts(new Date())
-  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value)
-  const nowMinutes = get("hour") * 60 + get("minute")
-
-  const times: string[] = []
-  const first = Math.ceil((nowMinutes + 15) / 15) * 15
-  for (let m = first; m < 24 * 60; m += 15) {
-    times.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`)
-  }
-  return times
-}

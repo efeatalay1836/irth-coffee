@@ -29,21 +29,32 @@ export function MyOrdersStrip() {
 
 function OrderChip({ order }: { order: MyOrder }) {
   const ready = order.status === "ready"
+  // The barista tapped "Delay"; once it's ready, "Ready for pickup" takes over.
+  const delayed = !ready && !!order.delayedAt
   return (
-    <li className="flex shrink-0 items-center gap-3 rounded-2xl border bg-card py-2.5 pr-3 pl-4">
-      <span className="font-semibold">{getDrink(order.slug)?.name ?? order.slug}</span>
-      <span
-        className={cn(
-          "rounded-full px-2.5 py-1 text-xs font-semibold",
-          ready ? "bg-[#DDF0E1] text-[#2E6B3E]" : "bg-cappuccino text-espresso"
-        )}
-      >
-        {ready
-          ? "Ready for pickup"
-          : order.scheduledFor
-            ? `For ${formatDubaiTime(order.scheduledFor)}`
-            : "Ordered"}
-      </span>
+    <li className="shrink-0 rounded-2xl border bg-card py-2.5 pr-3 pl-4">
+      <div className="flex items-center gap-3">
+        <span className="font-semibold">{getDrink(order.slug)?.name ?? order.slug}</span>
+        <span
+          className={cn(
+            "rounded-full px-2.5 py-1 text-xs font-semibold",
+            ready ? "bg-[#DDF0E1] text-[#2E6B3E]" : "bg-cappuccino text-espresso"
+          )}
+        >
+          {ready
+            ? "Ready for pickup"
+            : delayed
+              ? "Short delay"
+              : order.scheduledFor
+                ? `For ${formatDubaiTime(order.scheduledFor)}`
+                : "Ordered"}
+        </span>
+      </div>
+      {delayed && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          Sorry, there&apos;s a short delay with your order
+        </p>
+      )}
     </li>
   )
 }

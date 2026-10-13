@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { ClosedBanner } from "@/components/closed-banner"
 import { DrinkImage } from "@/components/drink-image"
 import { ChangeNameButton, Greeting } from "@/components/greeting"
 import { MyOrdersStrip } from "@/components/my-orders-strip"
@@ -8,6 +9,9 @@ import { DRINKS } from "@/lib/menu"
 export default function Home() {
   return (
     <main className="mx-auto w-full max-w-md px-5 pt-6 pb-12">
+      {/* Only outside opening hours */}
+      <ClosedBanner />
+
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold tracking-[0.25em] text-primary">IRTH</p>
         <ChangeNameButton />

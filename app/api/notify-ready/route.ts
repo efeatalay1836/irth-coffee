@@ -2,8 +2,9 @@ import webpush from "web-push"
 import { getDrink } from "@/lib/menu"
 import { createClient } from "@/lib/supabase/server"
 
-// Called by the barista screen right after an order is marked ready.
-// Sends "Your Latte is ready for pickup ☕" to every phone subscribed for that order's device.
+// Called by the barista screen right after an order is marked ready or delayed.
+// Sends "Your Latte is ready for pickup ☕" (or, for a delay, "Sorry, there's a short
+// delay with your Latte") to every phone subscribed for that order's device.
 // This runs on the server only, so the private VAPID key never reaches a browser.
 export async function POST(request: Request) {
   const supabase = await createClient()
@@ -14,9 +15,15 @@ export async function POST(request: Request) {
   } = await supabase.auth.getUser()
   if (!user) return Response.json({ error: "Not logged in" }, { status: 401 })
 
-  const { orderId } = (await request.json().catch(() => ({}))) as { orderId?: unknown }
+  const { orderId, kind = "ready" } = (await request.json().catch(() => ({}))) as {
+    orderId?: unknown
+    kind?: unknown
+  }
   if (typeof orderId !== "string") {
     return Response.json({ error: "Missing orderId" }, { status: 400 })
+  }
+  if (kind !== "ready" && kind !== "delay") {
+    return Response.json({ error: "kind must be 'ready' or 'delay'" }, { status: 400 })
   }
 
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
@@ -46,7 +53,10 @@ export async function POST(request: Request) {
   const drinkName = getDrink(order.drink)?.name ?? "order"
   const payload = JSON.stringify({
     title: "IRTH Coffee",
-    body: `Your ${drinkName} is ready for pickup ☕`,
+    body:
+      kind === "delay"
+        ? `Sorry, there's a short delay with your ${drinkName}`
+        : `Your ${drinkName} is ready for pickup ☕`,
     url: "/",
   })
 
