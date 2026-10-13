@@ -45,8 +45,8 @@ async function DrinkDetails({ params }: { params: Promise<{ slug: string }> }) {
         src={drink.image}
         alt={drink.name}
         sizes="(max-width: 448px) 100vw, 448px"
-        priority
-        className="mt-4 rounded-2xl"
+        preload
+        className="mt-4 rounded-3xl"
       />
 
       <DrinkOrder drink={drink} />

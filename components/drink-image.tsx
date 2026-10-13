@@ -4,38 +4,43 @@ import Image from "next/image"
 import { useState } from "react"
 import { cn } from "@/lib/utils"
 
-// Shows the drink's photo. Until the photo loads — or if the file doesn't
-// exist yet — a simple placeholder cup is shown instead.
+// Shows the drink's photo. If the drink has no photo yet (or it fails to load),
+// a simple placeholder cup is shown instead.
 export function DrinkImage({
   src,
   alt,
   sizes,
-  priority,
+  preload,
   className,
 }: {
-  src: string
+  src?: string
   alt: string
   sizes: string
-  priority?: boolean
+  preload?: boolean
   className?: string
 }) {
-  const [status, setStatus] = useState<"loading" | "loaded" | "missing">("loading")
+  const [status, setStatus] = useState<"loading" | "loaded" | "missing">(
+    src ? "loading" : "missing"
+  )
 
   return (
     <div
+      // With no photo, the placeholder still needs the drink name for screen readers.
+      role={src ? undefined : "img"}
+      aria-label={src ? undefined : alt}
       className={cn(
         "relative aspect-square w-full overflow-hidden rounded-lg bg-cappuccino",
         className
       )}
     >
       {status !== "loaded" && <PlaceholderCup />}
-      {status !== "missing" && (
+      {src && status !== "missing" && (
         <Image
           src={src}
           alt={alt}
           fill
           sizes={sizes}
-          priority={priority}
+          preload={preload}
           className={cn(
             "object-cover transition-opacity duration-300",
             status === "loaded" ? "opacity-100" : "opacity-0"
