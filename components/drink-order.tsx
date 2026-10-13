@@ -1,42 +1,38 @@
 "use client"
 
-import Link from "next/link"
-import { useSearchParams } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { cn } from "@/lib/utils"
-import { useUserName } from "@/lib/user-name"
+import { formatTime, OrderConfirmation } from "@/components/order-confirmation"
 import {
   EXTRA_SUGAR,
   MILK_OPTIONS,
   SCOOP_OPTIONS,
   SHOT_OPTIONS,
   SUGAR_OPTIONS,
-  USUAL,
   type Choices,
   type Drink,
 } from "@/lib/menu"
+import { createOrder, saveOrder, type Order } from "@/lib/order-history"
 
 type When = "now" | "later"
 
 export function DrinkOrder({ drink }: { drink: Drink }) {
-  // Coming from "The usual" card? Start with the usual choices already picked.
-  const isUsual = useSearchParams().get("usual") === "1" && drink.slug === USUAL.slug
-
   // Next.js keeps pages you've left alive in the background. Start a fresh
   // order each time this page is shown again, instead of showing the old one.
   const [visit, setVisit] = useState(0)
   useEffect(() => () => setVisit((count) => count + 1), [])
 
-  return <OrderForm key={visit} drink={drink} isUsual={isUsual} />
+  return <OrderForm key={visit} drink={drink} />
 }
 
-function OrderForm({ drink, isUsual }: { drink: Drink; isUsual: boolean }) {
-  const name = useUserName()
-  const [choices, setChoices] = useState<Choices>(isUsual ? USUAL.choices : {})
+function OrderForm({ drink }: { drink: Drink }) {
+  const router = useRouter()
+  const [choices, setChoices] = useState<Choices>({})
   const [when, setWhen] = useState<When>("now")
   const [times, setTimes] = useState<string[]>([])
   const [time, setTime] = useState("")
-  const [placed, setPlaced] = useState(false)
+  const [placed, setPlaced] = useState<Order | null>(null)
 
   const choose = (key: keyof Choices, value: string) =>
     setChoices((current) => ({ ...current, [key]: value }))
@@ -58,15 +54,14 @@ function OrderForm({ drink, isUsual }: { drink: Drink; isUsual: boolean }) {
     setTime((current) => (available.includes(current) ? current : (available[0] ?? "")))
   }
 
+  function placeOrder() {
+    const order = createOrder(drink, choices, when === "later" ? time : undefined)
+    saveOrder(order)
+    setPlaced(order)
+  }
+
   if (placed) {
-    return (
-      <Confirmation
-        name={name}
-        drink={drink}
-        summary={summarize(drink, choices)}
-        time={when === "later" ? formatTime(time) : null}
-      />
-    )
+    return <OrderConfirmation order={placed} onBack={() => router.push("/")} />
   }
 
   return (
@@ -160,10 +155,7 @@ function OrderForm({ drink, isUsual }: { drink: Drink; isUsual: boolean }) {
           <button
             type="button"
             disabled={!canPlace}
-            onClick={() => {
-              setPlaced(true)
-              window.scrollTo({ top: 0 })
-            }}
+            onClick={placeOrder}
             className="mt-4 h-14 w-full rounded-full bg-primary text-lg font-semibold text-white transition active:scale-[0.98] active:bg-poppy disabled:opacity-50"
           >
             {when === "later" ? "Schedule order" : "Place order"}
@@ -243,66 +235,6 @@ function Pill({
   )
 }
 
-function Confirmation({
-  name,
-  drink,
-  summary,
-  time,
-}: {
-  name: string | null | undefined
-  drink: Drink
-  summary: string
-  time: string | null
-}) {
-  return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-y-auto bg-background px-6 py-12 text-center">
-      <div className="flex size-24 items-center justify-center rounded-full bg-coral-tint">
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden
-          className="size-12 text-coral"
-        >
-          <path d="M5 12.5l4.5 4.5L19 7.5" />
-        </svg>
-      </div>
-
-      <h1 className="mt-6 text-4xl leading-tight font-semibold">
-        {name ? `Thanks, ${name}!` : "Thank you!"}
-      </h1>
-      <p className="mt-2 max-w-xs text-lg text-muted-foreground">
-        {time
-          ? `Your ${drink.name} is scheduled for ${time}.`
-          : `Your ${drink.name} is on its way.`}
-      </p>
-
-      <div className="mt-6 w-full max-w-xs rounded-lg border bg-card px-5 py-4">
-        <p className="font-heading text-lg font-semibold">{drink.name}</p>
-        <p className="mt-1 text-sm text-muted-foreground">{summary}</p>
-      </div>
-
-      <Link
-        href="/"
-        className="mt-8 flex h-14 w-full max-w-xs items-center justify-center rounded-full bg-primary text-lg font-semibold text-white active:bg-poppy"
-      >
-        Back to menu
-      </Link>
-    </div>
-  )
-}
-
-function summarize(drink: Drink, choices: Choices) {
-  const sugar =
-    choices.sugar === EXTRA_SUGAR ? `${EXTRA_SUGAR} (${choices.scoops})` : choices.sugar
-  return [drink.milk && choices.milk, sugar, drink.shots && choices.shots]
-    .filter(Boolean)
-    .join(" · ")
-}
-
 // Every 15 minutes from ~15 minutes from now until 23:45, in Dubai time.
 // Returned as "HH:MM" strings, e.g. "14:30".
 function laterTodayTimes() {
@@ -321,11 +253,4 @@ function laterTodayTimes() {
     times.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`)
   }
   return times
-}
-
-// "14:30" -> "2:30 pm"
-function formatTime(time: string) {
-  const [hours, minutes] = time.split(":").map(Number)
-  const suffix = hours < 12 ? "am" : "pm"
-  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${suffix}`
 }

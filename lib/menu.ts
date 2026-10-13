@@ -48,11 +48,3 @@ export type Choices = {
   scoops?: string
   shots?: string
 }
-
-// Placeholder for "The usual" on the front page.
-// Later this will come from the person's real order history.
-export const USUAL = {
-  slug: "latte",
-  label: "Latte · no sugar",
-  choices: { milk: "Full fat", sugar: "No sugar", shots: "1 shot" } as Choices,
-}

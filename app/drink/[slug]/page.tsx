@@ -49,9 +49,7 @@ async function DrinkDetails({ params }: { params: Promise<{ slug: string }> }) {
         className="mt-4 rounded-2xl"
       />
 
-      <Suspense>
-        <DrinkOrder drink={drink} />
-      </Suspense>
+      <DrinkOrder drink={drink} />
     </>
   )
 }
