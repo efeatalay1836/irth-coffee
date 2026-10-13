@@ -20,7 +20,7 @@ export type Order = {
 }
 
 // How many times the exact same order must be placed to become "The usual".
-export const USUAL_MIN_ORDERS = 3
+export const USUAL_MIN_ORDERS = 2
 
 // ---------- Storage (swap this section for the database later) ----------
 

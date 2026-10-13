@@ -42,3 +42,13 @@ export function UsualCard() {
     </section>
   )
 }
+
+// Heading above the drink grid: "Or, switch it up!" when there's a usual to switch from.
+export function DrinkGridHeading() {
+  const usual = useUsualOrder()
+  return (
+    <h2 className="mt-10 text-2xl font-semibold">
+      {usual ? "Or, switch it up!" : "Choose your drink"}
+    </h2>
+  )
+}
