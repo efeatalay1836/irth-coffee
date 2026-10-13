@@ -24,7 +24,7 @@ export function DrinkImage({
   return (
     <div
       className={cn(
-        "relative aspect-square w-full overflow-hidden rounded-lg bg-coral-tint",
+        "relative aspect-square w-full overflow-hidden rounded-lg bg-cappuccino",
         className
       )}
     >
@@ -63,7 +63,7 @@ function PlaceholderCup() {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
-      className="absolute inset-0 m-auto h-1/2 w-1/2 text-coral"
+      className="absolute inset-0 m-auto h-1/2 w-1/2 text-caramel"
     >
       {/* steam */}
       <path d="M24 10c-2 3 2 5 0 8M32 8c-2 3 2 5 0 8M40 10c-2 3 2 5 0 8" />

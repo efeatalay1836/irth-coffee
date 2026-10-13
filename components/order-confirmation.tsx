@@ -11,7 +11,7 @@ export function OrderConfirmation({ order, onBack }: { order: Order; onBack: () 
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-y-auto bg-background px-6 py-12 text-center">
-      <div className="flex size-24 items-center justify-center rounded-full bg-coral-tint">
+      <div className="flex size-24 items-center justify-center rounded-full bg-cappuccino">
         <svg
           viewBox="0 0 24 24"
           fill="none"
@@ -20,7 +20,7 @@ export function OrderConfirmation({ order, onBack }: { order: Order; onBack: () 
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden
-          className="size-12 text-coral"
+          className="size-12 text-mocha"
         >
           <path d="M5 12.5l4.5 4.5L19 7.5" />
         </svg>
@@ -43,7 +43,7 @@ export function OrderConfirmation({ order, onBack }: { order: Order; onBack: () 
       <button
         type="button"
         onClick={onBack}
-        className="mt-8 flex h-14 w-full max-w-xs items-center justify-center rounded-full bg-primary text-lg font-semibold text-white active:bg-poppy"
+        className="mt-8 flex h-14 w-full max-w-xs items-center justify-center rounded-full bg-primary text-lg font-semibold text-white active:bg-espresso"
       >
         Back to menu
       </button>

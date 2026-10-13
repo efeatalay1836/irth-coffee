@@ -205,7 +205,7 @@ function OptionChips({ order, large }: { order: BaristaOrder; large?: boolean })
         <li
           key={option}
           className={cn(
-            "rounded-full bg-muted font-medium",
+            "rounded-full bg-cappuccino font-medium",
             large ? "px-5 py-2.5 text-xl" : "px-4 py-2 text-base"
           )}
         >
@@ -222,7 +222,7 @@ function ReadyButton({ onClick, className }: { onClick: () => void; className?: 
       type="button"
       onClick={onClick}
       className={cn(
-        "w-full rounded-full bg-primary font-semibold text-white transition active:scale-[0.98] active:bg-poppy",
+        "w-full rounded-full bg-primary font-semibold text-white transition active:scale-[0.98] active:bg-espresso",
         className
       )}
     >
@@ -260,7 +260,7 @@ function ConfirmReady({
           type="button"
           autoFocus
           onClick={onConfirm}
-          className="mt-6 h-16 w-full rounded-full bg-primary text-xl font-semibold text-white transition active:scale-[0.98] active:bg-poppy"
+          className="mt-6 h-16 w-full rounded-full bg-primary text-xl font-semibold text-white transition active:scale-[0.98] active:bg-espresso"
         >
           Yes, it&apos;s ready
         </button>
@@ -277,7 +277,7 @@ function ConfirmReady({
 }
 
 const STAGE_STYLES: Record<Stage, { label: string; className: string }> = {
-  new: { label: "New", className: "bg-[#FBE3DC] text-[#B53A28]" },
+  new: { label: "New", className: "bg-cappuccino text-espresso" },
   ready: { label: "Ready", className: "bg-[#DDF0E1] text-[#2E6B3E]" },
 }
 

@@ -115,7 +115,7 @@ function OrderForm({ drink }: { drink: Drink }) {
         <div
           className={cn(
             "mx-auto max-w-md rounded-t-3xl bg-espresso px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-white",
-            ready && "shadow-[0_-8px_30px_rgba(43,29,23,0.25)]"
+            ready && "shadow-[0_-8px_30px_rgba(59,42,34,0.25)]"
           )}
         >
           <div className="flex gap-2">
@@ -135,7 +135,7 @@ function OrderForm({ drink }: { drink: Drink }) {
                   <select
                     value={time}
                     onChange={(event) => setTime(event.target.value)}
-                    className="rounded-full bg-coral-tint px-3 py-1.5 text-base font-semibold outline-none focus-visible:ring-3 focus-visible:ring-primary/40"
+                    className="rounded-full bg-cappuccino px-3 py-1.5 text-base font-semibold outline-none focus-visible:ring-3 focus-visible:ring-primary/40"
                   >
                     {times.map((slot) => (
                       <option key={slot} value={slot}>
@@ -156,7 +156,7 @@ function OrderForm({ drink }: { drink: Drink }) {
             type="button"
             disabled={!canPlace}
             onClick={placeOrder}
-            className="mt-4 h-14 w-full rounded-full bg-primary text-lg font-semibold text-white transition active:scale-[0.98] active:bg-poppy disabled:opacity-50"
+            className="mt-4 h-14 w-full rounded-full bg-primary text-lg font-semibold text-white transition active:scale-[0.98] active:bg-espresso disabled:opacity-50"
           >
             {when === "later" ? "Schedule order" : "Place order"}
           </button>
@@ -197,7 +197,7 @@ function OptionRow({
             key={option}
             selected={value === option}
             onClick={() => onChange(option)}
-            className={value === option ? undefined : "border bg-card"}
+            className={value === option ? undefined : "bg-cappuccino"}
           >
             {option}
           </Pill>
@@ -225,11 +225,25 @@ function Pill({
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "h-11 rounded-full px-5 text-base font-medium transition active:scale-95",
-        selected ? "bg-primary text-white" : "bg-white text-espresso",
+        "inline-flex h-11 items-center gap-1.5 rounded-full px-5 text-base font-medium transition active:scale-95",
+        selected ? "bg-primary pl-4 text-white" : "bg-white text-espresso",
         className
       )}
     >
+      {selected && (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={3}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+          className="size-4 shrink-0"
+        >
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        </svg>
+      )}
       {children}
     </button>
   )

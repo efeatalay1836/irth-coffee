@@ -35,7 +35,7 @@ export function UsualCard() {
       <button
         type="button"
         onClick={orderUsual}
-        className="shrink-0 rounded-full bg-white px-5 py-2 text-sm font-semibold text-poppy active:scale-95"
+        className="shrink-0 rounded-full bg-white px-5 py-2 text-sm font-semibold text-mocha active:scale-95"
       >
         Order
       </button>

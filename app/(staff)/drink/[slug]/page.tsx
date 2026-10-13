@@ -59,7 +59,7 @@ function DrinkSkeleton() {
   return (
     <>
       <div className="mt-5 h-10 w-2/3 rounded-lg bg-muted" />
-      <div className="mt-4 aspect-square w-full rounded-2xl bg-coral-tint" />
+      <div className="mt-4 aspect-square w-full rounded-2xl bg-cappuccino" />
     </>
   )
 }
