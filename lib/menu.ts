@@ -3,7 +3,8 @@
 // For each drink:
 //   - slug:  the web address of its page (/drink/<slug>). Lowercase, dashes, no spaces.
 //   - image: a square picture in the /public folder (e.g. public/images/latte.webp).
-//            Leave it out if there's no picture yet; a placeholder cup is shown instead.
+//            Leave it out if there's no picture yet; a placeholder cup is shown instead
+//            (the cup is also shown if a picture ever fails to load).
 //   - milk:  true if the drink should offer a milk choice.
 //   - shots: true if the drink should offer a 1 shot / 2 shots choice.
 // Every drink offers a sugar choice.
@@ -25,12 +26,12 @@ export const EXTRA_SUGAR = "Extra sugar"
 export const SCOOP_OPTIONS = ["2 scoops", "3 scoops", "4 scoops"]
 
 export const DRINKS: Drink[] = [
-  { slug: "cappuccino", name: "Cappuccino", category: "coffee", milk: true, shots: true },
+  { slug: "cappuccino", name: "Cappuccino", category: "coffee", image: "/images/cappuccino.webp", milk: true, shots: true },
   { slug: "latte", name: "Latte", category: "coffee", image: "/images/latte.webp", milk: true, shots: true },
   { slug: "piccolo", name: "Piccolo", category: "coffee", image: "/images/piccolo.webp", milk: true, shots: true },
   { slug: "cortado", name: "Cortado", category: "coffee", image: "/images/cortado.webp", milk: true, shots: true },
   { slug: "espresso", name: "Espresso", category: "coffee", image: "/images/espresso.webp", milk: false, shots: true },
-  { slug: "espresso-macchiato", name: "Espresso Macchiato", category: "coffee", milk: true, shots: true },
+  { slug: "espresso-macchiato", name: "Espresso Macchiato", category: "coffee", image: "/images/espresso-macchiato.webp", milk: true, shots: true },
   { slug: "iced-latte", name: "Iced Latte", category: "coffee", image: "/images/iced-latte.webp", milk: true, shots: true },
   { slug: "iced-americano", name: "Iced Americano", category: "coffee", image: "/images/iced-americano.webp", milk: false, shots: true },
   { slug: "turkish-coffee", name: "Turkish Coffee", category: "coffee", image: "/images/turkish-coffee.webp", milk: false, shots: false },
