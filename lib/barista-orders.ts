@@ -6,7 +6,7 @@
 import { useState } from "react"
 import { getSampleOrders } from "@/lib/sampleOrders"
 
-export type Stage = "new" | "making" | "ready" | "collected"
+export type Stage = "new" | "ready"
 
 export type BaristaOrder = {
   id: string
@@ -32,13 +32,14 @@ export const SCHEDULE_LEAD_MINUTES = 10
 export function useBaristaOrders(startTime: number) {
   const [orders, setOrders] = useState(() => getSampleOrders(startTime))
 
-  function setStage(id: string, stage: Stage) {
+  // Later, this is when the staff member's "your drink is ready" notification is sent.
+  function markReady(id: string) {
     setOrders((current) =>
-      current.map((order) => (order.id === id ? { ...order, stage } : order))
+      current.map((order) => (order.id === id ? { ...order, stage: "ready" } : order))
     )
   }
 
-  return { orders, setStage }
+  return { orders, markReady }
 }
 
 // ---------- Queue rules ----------
@@ -49,37 +50,17 @@ export function queuedAt(order: BaristaOrder) {
   return Date.parse(order.scheduledFor) - SCHEDULE_LEAD_MINUTES * 60_000
 }
 
-export function nextStage(stage: Stage): Stage {
-  if (stage === "new") return "making"
-  if (stage === "making") return "ready"
-  return "collected"
-}
-
 /** Splits orders into what the barista screen shows. `now` is a timestamp in milliseconds. */
 export function buildQueue(orders: BaristaOrder[], now: number) {
   const byQueueTime = (a: BaristaOrder, b: BaristaOrder) => queuedAt(a) - queuedAt(b)
-  const notCollected = orders.filter((order) => order.stage !== "collected")
+  // Ready orders are done and leave the screen.
+  const newOrders = orders.filter((order) => order.stage === "new").sort(byQueueTime)
 
   // Scheduled orders that haven't joined the queue yet, soonest first.
-  const comingUp = notCollected
-    .filter((order) => order.stage === "new" && queuedAt(order) > now)
-    .sort(byQueueTime)
+  const comingUp = newOrders.filter((order) => queuedAt(order) > now)
 
-  // Everything in the queue (new, making, ready), oldest first.
-  const active = notCollected.filter((order) => !comingUp.includes(order)).sort(byQueueTime)
+  // The queue, oldest first: the first is next up, the rest follow.
+  const [nextUp = null, ...then] = newOrders.filter((order) => queuedAt(order) <= now)
 
-  // Work on an order already being made first; otherwise the oldest new one.
-  const nextUp =
-    active.find((order) => order.stage === "making") ??
-    active.find((order) => order.stage === "new") ??
-    null
-
-  // Everything else, oldest first, with ready orders at the bottom.
-  const rest = active.filter((order) => order !== nextUp)
-  const then = [
-    ...rest.filter((order) => order.stage !== "ready"),
-    ...rest.filter((order) => order.stage === "ready"),
-  ]
-
-  return { comingUp, nextUp, then, activeCount: active.length }
+  return { comingUp, nextUp, then, activeCount: then.length + (nextUp ? 1 : 0) }
 }

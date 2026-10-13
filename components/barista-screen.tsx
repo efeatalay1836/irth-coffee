@@ -6,7 +6,6 @@ import { getDrink } from "@/lib/menu"
 import { orderOptions } from "@/lib/order-history"
 import {
   buildQueue,
-  nextStage,
   useBaristaOrders,
   type BaristaOrder,
   type Stage,
@@ -47,12 +46,16 @@ export function BaristaScreen() {
 }
 
 function Board({ now }: { now: number }) {
-  const { orders, setStage } = useBaristaOrders(now)
+  const { orders, markReady } = useBaristaOrders(now)
   const { comingUp, nextUp, then, activeCount } = buildQueue(orders, now)
   const [expandedId, setExpandedId] = useState<string | null>(null)
+  // The order waiting for "Yes, it's ready" in the confirmation.
+  const [confirming, setConfirming] = useState<BaristaOrder | null>(null)
 
-  const advance = (order: BaristaOrder) => {
-    setStage(order.id, nextStage(order.stage))
+  const confirmReady = () => {
+    if (!confirming) return
+    markReady(confirming.id)
+    setConfirming(null)
     setExpandedId(null)
   }
 
@@ -64,17 +67,11 @@ function Board({ now }: { now: number }) {
 
       {comingUp.length > 0 && <ComingUp orders={comingUp} />}
 
-      {activeCount === 0 ? (
+      {!nextUp ? (
         <AllCaughtUp />
       ) : (
         <>
-          {nextUp ? (
-            <NextUp order={nextUp} now={now} onAdvance={() => advance(nextUp)} />
-          ) : (
-            <p className="mt-6 rounded-2xl border bg-card px-5 py-4 text-lg text-muted-foreground">
-              Nothing to make right now — just waiting for pickups.
-            </p>
-          )}
+          <NextUp order={nextUp} now={now} onReady={() => setConfirming(nextUp)} />
 
           {then.length > 0 && (
             <section className="mt-8">
@@ -89,13 +86,21 @@ function Board({ now }: { now: number }) {
                     now={now}
                     expanded={expandedId === order.id}
                     onToggle={() => setExpandedId(expandedId === order.id ? null : order.id)}
-                    onAdvance={() => advance(order)}
+                    onReady={() => setConfirming(order)}
                   />
                 ))}
               </ul>
             </section>
           )}
         </>
+      )}
+
+      {confirming && (
+        <ConfirmReady
+          order={confirming}
+          onConfirm={confirmReady}
+          onCancel={() => setConfirming(null)}
+        />
       )}
     </>
   )
@@ -126,11 +131,11 @@ function ComingUp({ orders }: { orders: BaristaOrder[] }) {
 function NextUp({
   order,
   now,
-  onAdvance,
+  onReady,
 }: {
   order: BaristaOrder
   now: number
-  onAdvance: () => void
+  onReady: () => void
 }) {
   return (
     <section className="mt-6 rounded-2xl border bg-card p-5">
@@ -148,7 +153,7 @@ function NextUp({
 
       <p className="mt-4 text-base text-muted-foreground">{orderTiming(order, now)}</p>
 
-      <ActionButton order={order} onClick={onAdvance} className="mt-5 h-16 text-xl" />
+      <ReadyButton onClick={onReady} className="mt-5 h-16 text-xl" />
     </section>
   )
 }
@@ -158,13 +163,13 @@ function QueueRow({
   now,
   expanded,
   onToggle,
-  onAdvance,
+  onReady,
 }: {
   order: BaristaOrder
   now: number
   expanded: boolean
   onToggle: () => void
-  onAdvance: () => void
+  onReady: () => void
 }) {
   return (
     <li className="rounded-2xl border bg-card">
@@ -186,7 +191,7 @@ function QueueRow({
         <div className="border-t px-4 pt-1 pb-4">
           <OptionChips order={order} />
           <p className="mt-3 text-sm text-muted-foreground">{orderTiming(order, now)}</p>
-          <ActionButton order={order} onClick={onAdvance} className="mt-4 h-14 text-lg" />
+          <ReadyButton onClick={onReady} className="mt-4 h-14 text-lg" />
         </div>
       )}
     </li>
@@ -211,22 +216,7 @@ function OptionChips({ order, large }: { order: BaristaOrder; large?: boolean })
   )
 }
 
-const ACTION_LABELS: Record<Stage, string> = {
-  new: "Start making",
-  making: "Mark ready",
-  ready: "Collected",
-  collected: "",
-}
-
-function ActionButton({
-  order,
-  onClick,
-  className,
-}: {
-  order: BaristaOrder
-  onClick: () => void
-  className?: string
-}) {
+function ReadyButton({ onClick, className }: { onClick: () => void; className?: string }) {
   return (
     <button
       type="button"
@@ -236,16 +226,59 @@ function ActionButton({
         className
       )}
     >
-      {ACTION_LABELS[order.stage]}
+      Ready
     </button>
+  )
+}
+
+// "Mark Sara's Latte as ready?" — a second tap so orders aren't marked ready by accident.
+function ConfirmReady({
+  order,
+  onConfirm,
+  onCancel,
+}: {
+  order: BaristaOrder
+  onConfirm: () => void
+  onCancel: () => void
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-espresso/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+      onClick={onCancel}
+    >
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirm-ready-title"
+        className="w-full max-w-md rounded-3xl bg-card p-6 text-center"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <h2 id="confirm-ready-title" className="text-3xl leading-tight font-semibold">
+          Mark {order.staffName}&apos;s {drinkName(order)} as ready?
+        </h2>
+        <button
+          type="button"
+          autoFocus
+          onClick={onConfirm}
+          className="mt-6 h-16 w-full rounded-full bg-primary text-xl font-semibold text-white transition active:scale-[0.98] active:bg-poppy"
+        >
+          Yes, it&apos;s ready
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="mt-2 h-14 w-full rounded-full text-lg font-semibold text-muted-foreground active:bg-muted"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
   )
 }
 
 const STAGE_STYLES: Record<Stage, { label: string; className: string }> = {
   new: { label: "New", className: "bg-[#FBE3DC] text-[#B53A28]" },
-  making: { label: "Making", className: "bg-[#FBEBC8] text-[#7A5410]" },
   ready: { label: "Ready", className: "bg-[#DDF0E1] text-[#2E6B3E]" },
-  collected: { label: "Collected", className: "bg-muted text-muted-foreground" },
 }
 
 function StageLabel({ stage }: { stage: Stage }) {

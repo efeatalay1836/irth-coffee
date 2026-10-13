@@ -16,7 +16,7 @@ export function getSampleOrders(now: number): BaristaOrder[] {
       sugar: "No sugar",
       shots: "2 shots",
       placedAt: minutesAgo(7),
-      stage: "making",
+      stage: "new",
     },
     {
       id: "2",
@@ -44,7 +44,7 @@ export function getSampleOrders(now: number): BaristaOrder[] {
       sugar: "No sugar",
       shots: "2 shots",
       placedAt: minutesAgo(11),
-      stage: "ready",
+      stage: "ready", // already done, so it isn't shown
     },
     {
       id: "5",
@@ -54,8 +54,8 @@ export function getSampleOrders(now: number): BaristaOrder[] {
       sugar: "Extra sugar",
       scoops: "2 scoops",
       shots: "1 shot",
-      placedAt: minutesAgo(25),
-      stage: "collected",
+      placedAt: minutesAgo(1),
+      stage: "new",
     },
     {
       id: "6",
