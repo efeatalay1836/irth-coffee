@@ -1,17 +1,37 @@
 "use client"
 
-import { getDrink } from "@/lib/menu"
-import { describeOrder, type Order } from "@/lib/order-history"
+import { cn } from "@/lib/utils"
+import { describeChoices, getDrink } from "@/lib/menu"
+import { formatDubaiTime, useMyOrders, type OrderDetails } from "@/lib/orders"
 import { useUserName } from "@/lib/user-name"
 
-// Full-screen "Thanks!" screen shown after an order is placed.
-export function OrderConfirmation({ order, onBack }: { order: Order; onBack: () => void }) {
+// Full-screen "Thanks!" screen shown after an order is placed. While it's open it
+// checks the order's status every 5 seconds, so it changes when the barista marks it ready.
+export function OrderConfirmation({
+  orderId,
+  order,
+  scheduledFor,
+  onBack,
+}: {
+  orderId: string
+  order: OrderDetails
+  /** ISO timestamp if the order was scheduled for later. */
+  scheduledFor?: string
+  onBack: () => void
+}) {
   const name = useUserName()
   const drinkName = getDrink(order.slug)?.name ?? "drink"
+  const myOrders = useMyOrders()
+  const isReady = myOrders?.find((mine) => mine.id === orderId)?.status === "ready"
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-y-auto bg-background px-6 py-12 text-center">
-      <div className="flex size-24 items-center justify-center rounded-full bg-cappuccino">
+      <div
+        className={cn(
+          "flex size-24 items-center justify-center rounded-full",
+          isReady ? "bg-[#DDF0E1]" : "bg-cappuccino"
+        )}
+      >
         <svg
           viewBox="0 0 24 24"
           fill="none"
@@ -20,7 +40,7 @@ export function OrderConfirmation({ order, onBack }: { order: Order; onBack: () 
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden
-          className="size-12 text-mocha"
+          className={cn("size-12", isReady ? "text-[#2E6B3E]" : "text-mocha")}
         >
           <path d="M5 12.5l4.5 4.5L19 7.5" />
         </svg>
@@ -29,15 +49,22 @@ export function OrderConfirmation({ order, onBack }: { order: Order; onBack: () 
       <h1 className="mt-6 text-4xl leading-tight font-semibold">
         {name ? `Thanks, ${name}!` : "Thank you!"}
       </h1>
-      <p className="mt-2 max-w-xs text-lg text-muted-foreground">
-        {order.scheduledFor
-          ? `Your ${drinkName} is scheduled for ${formatTime(order.scheduledFor)}.`
-          : `Your ${drinkName} is on its way.`}
+
+      {/* Read out by screen readers when the status changes */}
+      <p role="status" className="mt-2 max-w-xs text-xl font-semibold">
+        {isReady ? "Your order is ready for pickup!" : "We've got your order"}
       </p>
+      {!isReady && (
+        <p className="mt-1 max-w-xs text-base text-muted-foreground">
+          {scheduledFor
+            ? `It'll be ready around ${formatDubaiTime(scheduledFor)}.`
+            : "We'll update this page when it's ready."}
+        </p>
+      )}
 
       <div className="mt-6 w-full max-w-xs rounded-lg border bg-card px-5 py-4">
         <p className="font-heading text-lg font-semibold">{drinkName}</p>
-        <p className="mt-1 text-sm text-muted-foreground">{describeOrder(order)}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{describeChoices(order)}</p>
       </div>
 
       <button

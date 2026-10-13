@@ -1,7 +1,8 @@
 import Link from "next/link"
 import { DrinkImage } from "@/components/drink-image"
 import { ChangeNameButton, Greeting } from "@/components/greeting"
-import { DrinkGridHeading, UsualCard } from "@/components/usual-card"
+import { MyOrdersStrip } from "@/components/my-orders-strip"
+import { UsualSection } from "@/components/usual-card"
 import { DRINKS } from "@/lib/menu"
 
 export default function Home() {
@@ -16,10 +17,11 @@ export default function Home() {
         <Greeting />
       </div>
 
-      {/* Only appears once the same order has been placed 2+ times */}
-      <UsualCard />
+      {/* Today's orders from this phone — hidden if there are none */}
+      <MyOrdersStrip />
 
-      <DrinkGridHeading />
+      {/* "The usual" (only if they have one) and the heading above the grid */}
+      <UsualSection />
 
       <ul className="mt-4 grid grid-cols-3 gap-3">
         {DRINKS.map((drink) => (

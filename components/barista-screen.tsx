@@ -2,8 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react"
 import { cn } from "@/lib/utils"
-import { getDrink } from "@/lib/menu"
-import { orderOptions } from "@/lib/order-history"
+import { choiceLabels, getDrink } from "@/lib/menu"
 import {
   buildQueue,
   useBaristaOrders,
@@ -201,7 +200,7 @@ function QueueRow({
 function OptionChips({ order, large }: { order: BaristaOrder; large?: boolean }) {
   return (
     <ul className="mt-4 flex flex-wrap gap-2">
-      {orderOptions(order).map((option) => (
+      {choiceLabels(order).map((option) => (
         <li
           key={option}
           className={cn(

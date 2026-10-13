@@ -1,0 +1,46 @@
+"use client"
+
+import { cn } from "@/lib/utils"
+import { getDrink } from "@/lib/menu"
+import { formatDubaiTime, isTodayInDubai, useMyOrders, type MyOrder } from "@/lib/orders"
+
+// Today's orders from this phone, with their status. Checked every 5 seconds.
+// Hidden when there are none.
+export function MyOrdersStrip() {
+  const orders = useMyOrders()?.filter((order) => isTodayInDubai(order.createdAt))
+  if (!orders?.length) return null
+
+  return (
+    <section className="mt-6">
+      <h2 className="font-sans text-xs font-semibold tracking-[0.2em] text-muted-foreground">
+        YOUR ORDERS
+      </h2>
+      <ul className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-1">
+        {orders.map((order) => (
+          <OrderChip key={order.id} order={order} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function OrderChip({ order }: { order: MyOrder }) {
+  const ready = order.status === "ready"
+  return (
+    <li className="flex shrink-0 items-center gap-3 rounded-2xl border bg-card py-2.5 pr-3 pl-4">
+      <span className="font-semibold">{getDrink(order.slug)?.name ?? order.slug}</span>
+      <span
+        className={cn(
+          "rounded-full px-2.5 py-1 text-xs font-semibold",
+          ready ? "bg-[#DDF0E1] text-[#2E6B3E]" : "bg-cappuccino text-espresso"
+        )}
+      >
+        {ready
+          ? "Ready for pickup"
+          : order.scheduledFor
+            ? `For ${formatDubaiTime(order.scheduledFor)}`
+            : "Ordered"}
+      </span>
+    </li>
+  )
+}

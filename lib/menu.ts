@@ -18,12 +18,31 @@ export type Drink = {
   shots: boolean
 }
 
-export const MILK_OPTIONS = ["Full fat", "Oat", "Lactose-free"]
-export const SHOT_OPTIONS = ["1 shot", "2 shots"]
-export const SUGAR_OPTIONS = ["No sugar", "Regular", "Extra sugar"]
+// Each option has the value saved in the database and the label shown on screen.
+export type Milk = "full-fat" | "oat" | "lactose-free"
+export type Sugar = "none" | "regular" | "extra"
+export type Option<T> = { value: T; label: string }
+
+export const MILK_OPTIONS: Option<Milk>[] = [
+  { value: "full-fat", label: "Full fat" },
+  { value: "oat", label: "Oat" },
+  { value: "lactose-free", label: "Lactose-free" },
+]
+export const SUGAR_OPTIONS: Option<Sugar>[] = [
+  { value: "none", label: "No sugar" },
+  { value: "regular", label: "Regular" },
+  { value: "extra", label: "Extra sugar" },
+]
 // Shown only when "Extra sugar" is picked.
-export const EXTRA_SUGAR = "Extra sugar"
-export const SCOOP_OPTIONS = ["2 scoops", "3 scoops", "4 scoops"]
+export const SCOOP_OPTIONS: Option<number>[] = [
+  { value: 2, label: "2 scoops" },
+  { value: 3, label: "3 scoops" },
+  { value: 4, label: "4 scoops" },
+]
+export const SHOT_OPTIONS: Option<number>[] = [
+  { value: 1, label: "1 shot" },
+  { value: 2, label: "2 shots" },
+]
 
 export const DRINKS: Drink[] = [
   { slug: "cappuccino", name: "Cappuccino", category: "coffee", image: "/images/cappuccino.webp", milk: true, shots: true },
@@ -43,9 +62,28 @@ export function getDrink(slug: string) {
   return DRINKS.find((drink) => drink.slug === slug)
 }
 
+/** The choices for one drink. Options that don't apply to the drink are left out. */
 export type Choices = {
-  milk?: string
-  sugar?: string
-  scoops?: string
-  shots?: string
+  milk?: Milk
+  sugar?: Sugar
+  scoops?: number
+  shots?: number
+}
+
+const labelOf = <T,>(options: Option<T>[], value: T) =>
+  options.find((option) => option.value === value)?.label
+
+/** e.g. ["Oat", "Extra sugar (3 scoops)", "2 shots"] — only the options that apply. */
+export function choiceLabels(choices: Choices) {
+  const sugar = choices.sugar && labelOf(SUGAR_OPTIONS, choices.sugar)
+  return [
+    choices.milk && labelOf(MILK_OPTIONS, choices.milk),
+    choices.sugar === "extra" && choices.scoops ? `${sugar} (${choices.scoops} scoops)` : sugar,
+    choices.shots && labelOf(SHOT_OPTIONS, choices.shots),
+  ].filter((label): label is string => !!label)
+}
+
+/** e.g. "Oat · Extra sugar (3 scoops) · 2 shots" */
+export function describeChoices(choices: Choices) {
+  return choiceLabels(choices).join(" · ")
 }

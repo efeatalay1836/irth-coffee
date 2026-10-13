@@ -4,6 +4,7 @@
 // database later, only the "Data" section below needs to change.
 
 import { useState } from "react"
+import type { Milk, Sugar } from "@/lib/menu"
 import { getSampleOrders } from "@/lib/sampleOrders"
 
 export type Stage = "new" | "ready"
@@ -13,10 +14,10 @@ export type BaristaOrder = {
   staffName: string
   /** Drink slug from lib/menu.ts, e.g. "latte". */
   slug: string
-  milk?: string
-  sugar: string
-  scoops?: string
-  shots?: string
+  milk?: Milk
+  sugar: Sugar
+  scoops?: number
+  shots?: number
   /** When the order was placed (ISO date string). */
   placedAt: string
   /** When the order should be ready (ISO date string); missing if ordered for now. */

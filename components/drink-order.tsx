@@ -5,15 +5,16 @@ import { useEffect, useState } from "react"
 import { cn } from "@/lib/utils"
 import { formatTime, OrderConfirmation } from "@/components/order-confirmation"
 import {
-  EXTRA_SUGAR,
   MILK_OPTIONS,
   SCOOP_OPTIONS,
   SHOT_OPTIONS,
   SUGAR_OPTIONS,
   type Choices,
   type Drink,
+  type Option,
 } from "@/lib/menu"
-import { createOrder, saveOrder, type Order } from "@/lib/order-history"
+import { dubaiTimeToday, placeOrder } from "@/lib/orders"
+import { useUserName } from "@/lib/user-name"
 
 type When = "now" | "later"
 
@@ -28,23 +29,26 @@ export function DrinkOrder({ drink }: { drink: Drink }) {
 
 function OrderForm({ drink }: { drink: Drink }) {
   const router = useRouter()
+  const name = useUserName()
   const [choices, setChoices] = useState<Choices>({})
   const [when, setWhen] = useState<When>("now")
   const [times, setTimes] = useState<string[]>([])
   const [time, setTime] = useState("")
-  const [placed, setPlaced] = useState<Order | null>(null)
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState(false)
+  const [placed, setPlaced] = useState<{ id: string; scheduledFor?: string } | null>(null)
 
-  const choose = (key: keyof Choices, value: string) =>
+  const choose = <K extends keyof Choices>(key: K, value: Choices[K]) =>
     setChoices((current) => ({ ...current, [key]: value }))
 
-  const needsScoops = choices.sugar === EXTRA_SUGAR
+  const needsScoops = choices.sugar === "extra"
   const ready =
     (!drink.milk || !!choices.milk) &&
     !!choices.sugar &&
     (!needsScoops || !!choices.scoops) &&
     (!drink.shots || !!choices.shots)
 
-  const canPlace = ready && (when === "now" || !!time)
+  const canPlace = ready && (when === "now" || !!time) && !sending
 
   function pickLater() {
     // Work out the times still available today when "later" is tapped.
@@ -54,20 +58,47 @@ function OrderForm({ drink }: { drink: Drink }) {
     setTime((current) => (available.includes(current) ? current : (available[0] ?? "")))
   }
 
-  function placeOrder() {
-    const order = createOrder(drink, choices, when === "later" ? time : undefined)
-    saveOrder(order)
-    setPlaced(order)
+  async function sendOrder() {
+    const scheduledFor = when === "later" ? dubaiTimeToday(time) : undefined
+    setSending(true)
+    setError(false)
+    try {
+      const id = await placeOrder({ staffName: name ?? "", drink, choices, scheduledFor })
+      setPlaced({ id, scheduledFor })
+    } catch {
+      setError(true)
+    } finally {
+      setSending(false)
+    }
   }
 
   if (placed) {
-    return <OrderConfirmation order={placed} onBack={() => router.push("/")} />
+    return (
+      <OrderConfirmation
+        orderId={placed.id}
+        order={{ slug: drink.slug, ...choices }}
+        scheduledFor={placed.scheduledFor}
+        onBack={() => router.push("/")}
+      />
+    )
   }
 
   return (
     <>
-      {/* Extra room at the bottom so the order bar never covers the options */}
-      <div className={cn("mt-8 flex flex-col gap-7", !ready ? "pb-12" : when === "later" ? "pb-96" : "pb-72")}>
+      {/* Extra room at the bottom so the order bar never covers the options
+          (the bar grows when the time picker or an error message is showing) */}
+      <div
+        className={cn(
+          "mt-8 flex flex-col gap-7",
+          !ready
+            ? "pb-12"
+            : when === "later" && error
+              ? "pb-[28rem]"
+              : when === "later" || error
+                ? "pb-96"
+                : "pb-72"
+        )}
+      >
         {drink.milk && (
           <OptionRow
             label="Milk"
@@ -152,13 +183,20 @@ function OrderForm({ drink }: { drink: Drink }) {
             </div>
           )}
 
+          {error && (
+            <p role="alert" className="mt-3 rounded-2xl bg-white px-4 py-3 text-sm text-espresso">
+              Sorry, we couldn&apos;t send your order. Please check your connection and try
+              again.
+            </p>
+          )}
+
           <button
             type="button"
             disabled={!canPlace}
-            onClick={placeOrder}
+            onClick={sendOrder}
             className="mt-4 h-14 w-full rounded-full bg-primary text-lg font-semibold text-white transition active:scale-[0.98] active:bg-espresso disabled:opacity-50"
           >
-            {when === "later" ? "Schedule order" : "Place order"}
+            {sending ? "Sending…" : when === "later" ? "Schedule order" : "Place order"}
           </button>
         </div>
       </div>
@@ -166,7 +204,7 @@ function OrderForm({ drink }: { drink: Drink }) {
   )
 }
 
-function OptionRow({
+function OptionRow<T extends string | number>({
   label,
   options,
   value,
@@ -175,9 +213,9 @@ function OptionRow({
   children,
 }: {
   label: string
-  options: string[]
-  value?: string
-  onChange: (value: string) => void
+  options: Option<T>[]
+  value?: T
+  onChange: (value: T) => void
   small?: boolean
   children?: React.ReactNode
 }) {
@@ -194,12 +232,12 @@ function OptionRow({
       <div className="flex flex-wrap gap-2">
         {options.map((option) => (
           <Pill
-            key={option}
-            selected={value === option}
-            onClick={() => onChange(option)}
-            className={value === option ? undefined : "bg-cappuccino"}
+            key={option.value}
+            selected={value === option.value}
+            onClick={() => onChange(option.value)}
+            className={value === option.value ? undefined : "bg-cappuccino"}
           >
-            {option}
+            {option.label}
           </Pill>
         ))}
       </div>
