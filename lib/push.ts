@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/client"
 export type PushStatus =
   | "enabled" //       this phone will be notified
   | "available" //     can be turned on: show the "Notify me" button
-  | "ios-install" //   iPhone/iPad Safari: must be added to the home screen first
+  | "ios-install" //   iPhone/iPad Safari: must be added to the home screen first (show the small link)
   | "unavailable" //   unsupported, blocked, or turning it on failed: show nothing
 
 export function registerServiceWorker() {
@@ -38,8 +38,27 @@ function isSupported() {
   return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window
 }
 
+// Remembers "Not now" on the iPhone home-screen tip, so it isn't shown again on this device.
+const INSTALL_TIP_DISMISSED_KEY = "irth-install-tip-dismissed"
+
+export function dismissInstallTip() {
+  try {
+    localStorage.setItem(INSTALL_TIP_DISMISSED_KEY, "yes")
+  } catch {
+    // Storage blocked: the tip may show again next time, which is fine.
+  }
+}
+
+function installTipDismissed() {
+  try {
+    return localStorage.getItem(INSTALL_TIP_DISMISSED_KEY) === "yes"
+  } catch {
+    return false
+  }
+}
+
 async function currentStatus(): Promise<PushStatus> {
-  if (isIOS() && !isStandalone()) return "ios-install"
+  if (isIOS() && !isStandalone()) return installTipDismissed() ? "unavailable" : "ios-install"
   if (!isSupported() || Notification.permission === "denied") return "unavailable"
   if (Notification.permission !== "granted") return "available"
 

@@ -3,11 +3,14 @@
 import { cn } from "@/lib/utils"
 import { getDrink } from "@/lib/menu"
 import { formatDubaiTime, isTodayInDubai, useMyOrders, type MyOrder } from "@/lib/orders"
+import { useReadyAlert } from "@/lib/ready-alert"
 
 // Today's orders from this phone, with their status. Checked every 5 seconds.
 // Hidden when there are none.
 export function MyOrdersStrip() {
   const orders = useMyOrders()?.filter((order) => isTodayInDubai(order.createdAt))
+  // Chime, vibrate and change the tab title when one turns ready.
+  useReadyAlert(orders?.map((order) => ({ id: order.id, ready: order.status === "ready" })) ?? null)
   if (!orders?.length) return null
 
   return (

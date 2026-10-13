@@ -5,6 +5,7 @@ import { NotifyMe } from "@/components/notify-me"
 import { cn } from "@/lib/utils"
 import { describeChoices, getDrink } from "@/lib/menu"
 import { formatDubaiTime, useMyOrders, type OrderDetails } from "@/lib/orders"
+import { useReadyAlert } from "@/lib/ready-alert"
 import { useUserName } from "@/lib/user-name"
 
 // Full-screen "Thanks!" screen shown after an order is placed. While it's open it
@@ -29,6 +30,8 @@ export function OrderConfirmation({
   const isReady = mine?.status === "ready"
   // The latest check no longer includes this order: it was picked up a while ago.
   const expired = myOrders !== null && !mine
+  // Chime, vibrate and change the tab title when it turns ready.
+  useReadyAlert(mine ? [{ id: mine.id, ready: isReady }] : null)
 
   useEffect(() => {
     if (expired) onBack()
