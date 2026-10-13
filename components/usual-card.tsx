@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useNotificationQuestion } from "@/components/notification-question"
 import { OrderConfirmation } from "@/components/order-confirmation"
 import { describeChoices, getDrink } from "@/lib/menu"
 import { useOpeningStatus } from "@/lib/opening-hours"
@@ -14,6 +15,8 @@ export function UsualSection() {
   const name = useUserName()
   const usual = useUsual(name)
   const opening = useOpeningStatus()
+  // iPhone Safari: asks about notifications before the first order.
+  const notificationQuestion = useNotificationQuestion()
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [placedId, setPlacedId] = useState<string | null>(null)
@@ -47,7 +50,7 @@ export function UsualSection() {
               type="button"
               // "The usual" is ordered for now, so only while the coffee bar is open.
               disabled={sending || opening !== "open"}
-              onClick={() => orderUsual(usual)}
+              onClick={() => notificationQuestion.beforeOrdering(() => orderUsual(usual))}
               className="shrink-0 rounded-full bg-white px-5 py-2 text-sm font-semibold text-mocha active:scale-95 disabled:opacity-70"
             >
               {sending ? "Sending…" : opening === "open" || opening === null ? "Order" : "Closed"}
@@ -64,6 +67,8 @@ export function UsualSection() {
       <h2 className="mt-10 text-2xl font-semibold">
         {usual ? "Or, switch it up!" : "Choose your drink"}
       </h2>
+
+      {notificationQuestion.popup}
 
       {placedId && usual && (
         <OrderConfirmation orderId={placedId} order={usual} onBack={() => setPlacedId(null)} />

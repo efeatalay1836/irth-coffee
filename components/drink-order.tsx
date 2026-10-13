@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { cn } from "@/lib/utils"
+import { useNotificationQuestion } from "@/components/notification-question"
 import { formatTime, OrderConfirmation } from "@/components/order-confirmation"
 import {
   MILK_OPTIONS,
@@ -32,6 +33,8 @@ function OrderForm({ drink }: { drink: Drink }) {
   const router = useRouter()
   const name = useUserName()
   const opening = useOpeningStatus()
+  // iPhone Safari: asks about notifications before the first order.
+  const notificationQuestion = useNotificationQuestion()
   const [choices, setChoices] = useState<Choices>({})
   const [when, setWhen] = useState<When>("now")
   const [times, setTimes] = useState<string[]>([])
@@ -214,7 +217,7 @@ function OrderForm({ drink }: { drink: Drink }) {
           <button
             type="button"
             disabled={!canPlace}
-            onClick={sendOrder}
+            onClick={() => notificationQuestion.beforeOrdering(sendOrder)}
             className="mt-4 h-14 w-full rounded-full bg-primary text-lg font-semibold text-white transition active:scale-[0.98] active:bg-espresso disabled:opacity-50"
           >
             {opening === "after"
@@ -227,6 +230,8 @@ function OrderForm({ drink }: { drink: Drink }) {
           </button>
         </div>
       </div>
+
+      {notificationQuestion.popup}
     </>
   )
 }

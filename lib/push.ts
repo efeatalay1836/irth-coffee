@@ -22,8 +22,9 @@ export function registerServiceWorker() {
 function isIOS() {
   return (
     /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-    // iPads report themselves as Macs, but Macs don't have touch screens.
-    (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1)
+    // iPads report themselves as Macs, but Macs don't have touch screens
+    // (Macs report 0 touch points; iPads report 5).
+    (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 0)
   )
 }
 
@@ -45,27 +46,47 @@ function isSupported() {
   return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window
 }
 
-// Remembers "Not now" on the iPhone home-screen tip, so it isn't shown again on this device.
-const INSTALL_TIP_DISMISSED_KEY = "irth-install-tip-dismissed"
+// Remembers "No, just order" on iPhone, so we don't ask about notifications again on
+// this device. (The key name dates from an earlier "Not now" tip; those answers still count.)
+const DECLINED_KEY = "irth-install-tip-dismissed"
+const DECLINED_EVENT = "irth-notifications-declined"
 
-export function dismissInstallTip() {
+export function declineNotificationSetup() {
   try {
-    localStorage.setItem(INSTALL_TIP_DISMISSED_KEY, "yes")
+    localStorage.setItem(DECLINED_KEY, "yes")
   } catch {
-    // Storage blocked: the tip may show again next time, which is fine.
+    // Storage blocked: we may ask again next time, which is fine.
   }
+  window.dispatchEvent(new Event(DECLINED_EVENT))
 }
 
-function installTipDismissed() {
+function hasDeclined() {
   try {
-    return localStorage.getItem(INSTALL_TIP_DISMISSED_KEY) === "yes"
+    return localStorage.getItem(DECLINED_KEY) === "yes"
   } catch {
     return false
   }
 }
 
+function subscribeDeclined(onChange: () => void) {
+  window.addEventListener(DECLINED_EVENT, onChange)
+  return () => window.removeEventListener(DECLINED_EVENT, onChange)
+}
+
+/**
+ * True when ordering should first ask "Want a notification when your coffee is ready?":
+ * iPhone/iPad Safari, not opened from the home screen, and not answered "No" before.
+ */
+export function useShouldAskAboutNotifications() {
+  return useSyncExternalStore(
+    subscribeDeclined,
+    () => isIOS() && !isStandalone() && !hasDeclined(),
+    () => false
+  )
+}
+
 async function currentStatus(): Promise<PushStatus> {
-  if (isIOS() && !isStandalone()) return installTipDismissed() ? "unavailable" : "ios-install"
+  if (isIOS() && !isStandalone()) return "ios-install"
   if (!isSupported() || Notification.permission === "denied") return "unavailable"
   if (Notification.permission !== "granted") return "available"
 

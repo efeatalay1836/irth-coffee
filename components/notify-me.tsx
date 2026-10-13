@@ -1,14 +1,12 @@
 "use client"
 
 import { useState } from "react"
-import { InstallSteps } from "@/components/install-steps"
-import { dismissInstallTip, enablePush, usePushStatus } from "@/lib/push"
+import { enablePush, usePushStatus } from "@/lib/push"
 
 // On the confirmation screen: offer to send a notification when the order is ready.
 export function NotifyMe() {
   const [status, setStatus] = usePushStatus()
   const [asking, setAsking] = useState(false)
-  const [showSteps, setShowSteps] = useState(false)
 
   if (status === "enabled") {
     return (
@@ -35,34 +33,8 @@ export function NotifyMe() {
     )
   }
 
-  if (status === "ios-install") {
-    // iPhone/iPad Safari can only notify once the app is on the home screen.
-    // A small link, with the steps in a popup.
-    return (
-      <>
-        <button
-          type="button"
-          onClick={() => setShowSteps(true)}
-          className="mt-3 text-sm text-muted-foreground underline underline-offset-4"
-        >
-          Want a notification? Add IRTH Coffee to your home screen.
-        </button>
-        {showSteps && (
-          <InstallSteps
-            buttonLabel="Not now"
-            onClose={() => setShowSteps(false)}
-            // "Not now" hides this tip on this device for good.
-            // (The "🔔 Get notifications" link on the front page stays available.)
-            onButton={() => {
-              dismissInstallTip()
-              setStatus("unavailable")
-            }}
-          />
-        )}
-      </>
-    )
-  }
-
+  // iPhone/iPad Safari ("ios-install") is asked before ordering instead
+  // (see components/notification-question.tsx), so nothing is shown here.
   // Still checking, unsupported or blocked: show nothing.
   return null
 }
