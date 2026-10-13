@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { ClosedBanner } from "@/components/closed-banner"
 import { DrinkImage } from "@/components/drink-image"
+import { GetNotificationsLink } from "@/components/get-notifications-link"
 import { ChangeNameButton, Greeting } from "@/components/greeting"
 import { MyOrdersStrip } from "@/components/my-orders-strip"
 import { UsualSection } from "@/components/usual-card"
@@ -12,9 +13,12 @@ export default function Home() {
       {/* Only outside opening hours */}
       <ClosedBanner />
 
-      <div className="flex items-center justify-between">
-        <p className="text-xs font-semibold tracking-[0.25em] text-primary">IRTH</p>
-        <ChangeNameButton />
+      <div className="flex items-start justify-between gap-4">
+        <p className="pt-0.5 text-xs font-semibold tracking-[0.25em] text-primary">IRTH</p>
+        <div className="flex min-w-0 flex-col items-end gap-1">
+          <ChangeNameButton />
+          <GetNotificationsLink />
+        </div>
       </div>
 
       <div className="mt-6">

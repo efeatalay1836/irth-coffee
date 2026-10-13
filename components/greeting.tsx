@@ -46,7 +46,7 @@ export function ChangeNameButton() {
     <button
       type="button"
       onClick={() => saveName(null)}
-      className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+      className="max-w-full truncate text-sm text-muted-foreground underline-offset-4 hover:underline"
     >
       {name ? `Not ${name}?` : "Change name"}
     </button>

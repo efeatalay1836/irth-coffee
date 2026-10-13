@@ -2,7 +2,7 @@
 // Everything here fails quietly: if notifications don't work, the on-screen
 // status updates still do.
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { getDeviceId } from "@/lib/device-id"
 import { createClient } from "@/lib/supabase/client"
 
@@ -32,6 +32,13 @@ function isStandalone() {
     window.matchMedia("(display-mode: standalone)").matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true
   )
+}
+
+const noSubscribe = () => () => {}
+
+/** True in iPhone/iPad Safari when not opened from the home screen (notifications need the home-screen app). */
+export function useNeedsHomeScreenApp() {
+  return useSyncExternalStore(noSubscribe, () => isIOS() && !isStandalone(), () => false)
 }
 
 function isSupported() {
