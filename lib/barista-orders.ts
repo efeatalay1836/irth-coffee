@@ -127,13 +127,18 @@ export function useBaristaOrders() {
 
   /** Marks the order ready. Returns false if it couldn't be saved. */
   async function markReady(id: string) {
-    // Later, this is also when the staff member's "your drink is ready" notification is sent.
     const { error } = await supabase
       .from("orders")
       .update({ status: "ready", ready_at: new Date().toISOString() })
       .eq("id", id)
     if (error) return false
     setOrders((current) => current?.filter((order) => order.id !== id) ?? current)
+    // Tell the staff member's phone. A failed notification never undoes "ready".
+    fetch("/api/notify-ready", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderId: id }),
+    }).catch(() => {})
     return true
   }
 

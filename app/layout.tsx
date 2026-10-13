@@ -15,6 +15,12 @@ const fraunces = Fraunces({
 export const metadata: Metadata = {
   title: "IRTH Coffee",
   description: "Order your coffee at the IRTH office",
+  // Lets iPhones open the app full-screen from the home screen (needed for notifications).
+  appleWebApp: {
+    capable: true,
+    title: "IRTH Coffee",
+    statusBarStyle: "default",
+  },
 };
 
 export const viewport: Viewport = {

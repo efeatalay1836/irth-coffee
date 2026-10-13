@@ -1,0 +1,109 @@
+// Push notifications on the staff side ("Your order is ready for pickup").
+// Everything here fails quietly: if notifications don't work, the on-screen
+// status updates still do.
+
+import { useEffect, useState } from "react"
+import { getDeviceId } from "@/lib/device-id"
+import { createClient } from "@/lib/supabase/client"
+
+export type PushStatus =
+  | "enabled" //       this phone will be notified
+  | "available" //     can be turned on: show the "Notify me" button
+  | "ios-install" //   iPhone/iPad Safari: must be added to the home screen first
+  | "unavailable" //   unsupported, blocked, or turning it on failed: show nothing
+
+export function registerServiceWorker() {
+  if (!("serviceWorker" in navigator)) return
+  navigator.serviceWorker
+    .register("/sw.js", { scope: "/", updateViaCache: "none" })
+    .catch(() => {})
+}
+
+function isIOS() {
+  return (
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    // iPads report themselves as Macs, but Macs don't have touch screens.
+    (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1)
+  )
+}
+
+function isStandalone() {
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  )
+}
+
+function isSupported() {
+  return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window
+}
+
+async function currentStatus(): Promise<PushStatus> {
+  if (isIOS() && !isStandalone()) return "ios-install"
+  if (!isSupported() || Notification.permission === "denied") return "unavailable"
+  if (Notification.permission !== "granted") return "available"
+
+  const registration = await navigator.serviceWorker.ready
+  const subscription = await registration.pushManager.getSubscription()
+  if (!subscription) return "available"
+  // Already on: quietly re-save it, in case it changed or was cleaned up.
+  saveSubscription(subscription).catch(() => {})
+  return "enabled"
+}
+
+async function saveSubscription(subscription: PushSubscription) {
+  const { endpoint, keys } = subscription.toJSON()
+  const { error } = await createClient().rpc("save_push_subscription", {
+    p_device_id: getDeviceId(),
+    p_endpoint: endpoint,
+    p_p256dh: keys?.p256dh,
+    p_auth: keys?.auth,
+  })
+  if (error) throw error
+}
+
+/** Asks permission, subscribes this phone and saves it. Returns the new status. */
+export async function enablePush(): Promise<PushStatus> {
+  try {
+    if (!isSupported()) return "unavailable"
+    const permission = await Notification.requestPermission()
+    if (permission !== "granted") return "unavailable"
+
+    const registration = await navigator.serviceWorker.ready
+    const subscription =
+      (await registration.pushManager.getSubscription()) ??
+      (await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: base64UrlToBytes(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!),
+      }))
+    await saveSubscription(subscription)
+    return "enabled"
+  } catch {
+    return "unavailable"
+  }
+}
+
+/** This phone's notification status. `null` while checking. */
+export function usePushStatus() {
+  const [status, setStatus] = useState<PushStatus | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    currentStatus()
+      .catch((): PushStatus => "unavailable")
+      .then((found) => !cancelled && setStatus(found))
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  return [status, setStatus] as const
+}
+
+// The VAPID public key is "base64url" text; the browser wants raw bytes.
+function base64UrlToBytes(base64Url: string) {
+  const base64 = (base64Url + "=".repeat((4 - (base64Url.length % 4)) % 4))
+    .replace(/-/g, "+")
+    .replace(/_/g, "/")
+  return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
+}

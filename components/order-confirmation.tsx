@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
+import { NotifyMe } from "@/components/notify-me"
 import { cn } from "@/lib/utils"
 import { describeChoices, getDrink } from "@/lib/menu"
 import { formatDubaiTime, useMyOrders, type OrderDetails } from "@/lib/orders"
@@ -70,6 +71,7 @@ export function OrderConfirmation({
             : "We'll update this page when it's ready."}
         </p>
       )}
+      {!isReady && <NotifyMe />}
 
       <div className="mt-6 w-full max-w-xs rounded-lg border bg-card px-5 py-4">
         <p className="font-heading text-lg font-semibold">{drinkName}</p>
