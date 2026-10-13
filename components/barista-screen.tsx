@@ -223,7 +223,7 @@ function NextUp({
 
       <p className="mt-4 text-base text-muted-foreground">{orderTiming(order, now)}</p>
 
-      <ActionButtons onAction={onAction} large />
+      <ActionButtons onAction={onAction} canDelay={!order.delayedAt} large />
     </section>
   )
 }
@@ -261,7 +261,7 @@ function QueueRow({
         <div className="border-t px-4 pt-1 pb-4">
           <OptionChips order={order} />
           <p className="mt-3 text-sm text-muted-foreground">{orderTiming(order, now)}</p>
-          <ActionButtons onAction={onAction} />
+          <ActionButtons onAction={onAction} canDelay={!order.delayedAt} />
         </div>
       )}
     </li>
@@ -287,11 +287,14 @@ function OptionChips({ order, large }: { order: BaristaOrder; large?: boolean })
 }
 
 // A big "Ready" button with a smaller "Delay" next to it.
+// Delay can only be used once per order, so it's hidden after that.
 function ActionButtons({
   onAction,
+  canDelay,
   large,
 }: {
   onAction: (action: Action) => void
+  canDelay: boolean
   large?: boolean
 }) {
   return (
@@ -306,16 +309,18 @@ function ActionButtons({
       >
         Ready
       </button>
-      <button
-        type="button"
-        onClick={() => onAction("delay")}
-        className={cn(
-          "shrink-0 rounded-full border-2 border-mocha px-5 font-semibold text-mocha transition active:scale-[0.98] active:bg-cappuccino",
-          large ? "h-16 text-lg" : "h-14 text-base"
-        )}
-      >
-        Delay
-      </button>
+      {canDelay && (
+        <button
+          type="button"
+          onClick={() => onAction("delay")}
+          className={cn(
+            "shrink-0 rounded-full border-2 border-mocha px-5 font-semibold text-mocha transition active:scale-[0.98] active:bg-cappuccino",
+            large ? "h-16 text-lg" : "h-14 text-base"
+          )}
+        >
+          Delay
+        </button>
+      )}
     </div>
   )
 }
