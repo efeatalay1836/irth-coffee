@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Fraunces } from "next/font/google";
-import { NameGate } from "@/components/name-gate";
 import "./globals.css";
 
 const archivo = Archivo({
@@ -30,7 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${archivo.variable} ${fraunces.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <NameGate>{children}</NameGate>
+        {children}
       </body>
     </html>
   );

@@ -85,10 +85,17 @@ export function createOrder(drink: Drink, choices: Choices, scheduledFor?: strin
   }
 }
 
-/** e.g. "Oat · Extra sugar (3 scoops) · 2 shots" */
-export function describeOrder(order: Pick<Order, "milk" | "sugar" | "scoops" | "shots">) {
+type OrderOptions = Pick<Order, "milk" | "sugar" | "scoops" | "shots">
+
+/** e.g. ["Oat", "Extra sugar (3 scoops)", "2 shots"] — only the options that apply. */
+export function orderOptions(order: OrderOptions) {
   const sugar = order.sugar === EXTRA_SUGAR ? `${EXTRA_SUGAR} (${order.scoops})` : order.sugar
-  return [order.milk, sugar, order.shots].filter(Boolean).join(" · ")
+  return [order.milk, sugar, order.shots].filter((option): option is string => !!option)
+}
+
+/** e.g. "Oat · Extra sugar (3 scoops) · 2 shots" */
+export function describeOrder(order: OrderOptions) {
+  return orderOptions(order).join(" · ")
 }
 
 // ---------- The usual ----------
