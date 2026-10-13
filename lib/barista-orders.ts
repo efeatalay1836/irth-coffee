@@ -1,11 +1,11 @@
 // Orders as the barista sees them, and the rules for the barista's queue.
 //
-// For now the orders are sample data kept in React state. To switch to the
-// database later, only the "Data" section below needs to change.
+// The barista is logged in, so (unlike staff) they can read and update the
+// public.orders table directly. New orders arrive live through Supabase Realtime.
 
-import { useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import type { Milk, Sugar } from "@/lib/menu"
-import { getSampleOrders } from "@/lib/sampleOrders"
+import { createClient } from "@/lib/supabase/client"
 
 export type Stage = "new" | "ready"
 
@@ -19,49 +19,153 @@ export type BaristaOrder = {
   scoops?: number
   shots?: number
   /** When the order was placed (ISO date string). */
-  placedAt: string
+  createdAt: string
   /** When the order should be ready (ISO date string); missing if ordered for now. */
   scheduledFor?: string
   stage: Stage
 }
 
-// A scheduled order joins the queue as "new" this long before its scheduled time.
+// A scheduled order joins the queue this long before its scheduled time.
 export const SCHEDULE_LEAD_MINUTES = 10
 
-// ---------- Data (swap this section for the database later) ----------
+// ---------- Data ----------
 
-export function useBaristaOrders(startTime: number) {
-  const [orders, setOrders] = useState(() => getSampleOrders(startTime))
+type OrderRow = {
+  id: string
+  staff_name: string
+  drink: string
+  milk: string | null
+  sugar: string
+  sugar_scoops: number | null
+  shots: number | null
+  scheduled_for: string | null
+  status: Stage
+  created_at: string
+}
 
-  // Later, this is when the staff member's "your drink is ready" notification is sent.
-  function markReady(id: string) {
-    setOrders((current) =>
-      current.map((order) => (order.id === id ? { ...order, stage: "ready" } : order))
-    )
+const COLUMNS =
+  "id, staff_name, drink, milk, sugar, sugar_scoops, shots, scheduled_for, status, created_at"
+
+function fromRow(row: OrderRow): BaristaOrder {
+  return {
+    id: row.id,
+    staffName: row.staff_name,
+    slug: row.drink,
+    milk: (row.milk as Milk | null) ?? undefined,
+    sugar: row.sugar as Sugar,
+    scoops: row.sugar_scoops ?? undefined,
+    shots: row.shots ?? undefined,
+    createdAt: row.created_at,
+    scheduledFor: row.scheduled_for ?? undefined,
+    stage: row.status,
+  }
+}
+
+/**
+ * All orders that aren't ready yet, kept up to date live.
+ * `orders` is null until the first load finishes.
+ */
+export function useBaristaOrders() {
+  const [orders, setOrders] = useState<BaristaOrder[] | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [live, setLive] = useState(true)
+  const [supabase] = useState(createClient)
+
+  const loadAll = useCallback(async () => {
+    const { data, error } = await supabase.from("orders").select(COLUMNS).eq("status", "new")
+    if (error) {
+      setLoadFailed(true)
+      return
+    }
+    setLoadFailed(false)
+    setOrders((data as OrderRow[]).map(fromRow))
+  }, [supabase])
+
+  useEffect(() => {
+    let channel: ReturnType<typeof supabase.channel> | null = null
+    let cancelled = false
+
+    async function start() {
+      // Make sure live updates use the barista's login, so the security rules let them through.
+      await supabase.realtime.setAuth()
+      if (cancelled) return
+
+      channel = supabase
+        .channel("barista-orders")
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "orders" }, (change) =>
+          applyChange(change.new as OrderRow)
+        )
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "orders" }, (change) =>
+          applyChange(change.new as OrderRow)
+        )
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") {
+            setLive(true)
+            // (Re)connected: load everything, in case anything changed while we weren't listening.
+            loadAll()
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+            setLive(false)
+          }
+        })
+    }
+
+    // A new or changed order: keep it if it's still "new", otherwise remove it.
+    function applyChange(row: OrderRow) {
+      setOrders((current) => {
+        if (!current) return current
+        const others = current.filter((order) => order.id !== row.id)
+        return row.status === "new" ? [...others, fromRow(row)] : others
+      })
+    }
+
+    start()
+    return () => {
+      cancelled = true
+      if (channel) supabase.removeChannel(channel)
+    }
+  }, [supabase, loadAll])
+
+  /** Marks the order ready. Returns false if it couldn't be saved. */
+  async function markReady(id: string) {
+    // Later, this is also when the staff member's "your drink is ready" notification is sent.
+    const { error } = await supabase
+      .from("orders")
+      .update({ status: "ready", ready_at: new Date().toISOString() })
+      .eq("id", id)
+    if (error) return false
+    setOrders((current) => current?.filter((order) => order.id !== id) ?? current)
+    return true
   }
 
-  return { orders, markReady }
+  return { orders, loadFailed, live, markReady, retry: loadAll }
 }
 
 // ---------- Queue rules ----------
 
-/** The moment an order joins the queue: when placed, or 10 minutes before its scheduled time. */
-export function queuedAt(order: BaristaOrder) {
-  if (!order.scheduledFor) return Date.parse(order.placedAt)
-  return Date.parse(order.scheduledFor) - SCHEDULE_LEAD_MINUTES * 60_000
+/** Queue order: the scheduled time for scheduled orders, otherwise when it was placed. */
+function sortTime(order: BaristaOrder) {
+  return Date.parse(order.scheduledFor ?? order.createdAt)
+}
+
+/** True if a scheduled order is still more than 10 minutes away. */
+function isComingUp(order: BaristaOrder, now: number) {
+  return (
+    !!order.scheduledFor &&
+    Date.parse(order.scheduledFor) - SCHEDULE_LEAD_MINUTES * 60_000 > now
+  )
 }
 
 /** Splits orders into what the barista screen shows. `now` is a timestamp in milliseconds. */
 export function buildQueue(orders: BaristaOrder[], now: number) {
-  const byQueueTime = (a: BaristaOrder, b: BaristaOrder) => queuedAt(a) - queuedAt(b)
-  // Ready orders are done and leave the screen.
-  const newOrders = orders.filter((order) => order.stage === "new").sort(byQueueTime)
+  const newOrders = orders
+    .filter((order) => order.stage === "new")
+    .sort((a, b) => sortTime(a) - sortTime(b))
 
   // Scheduled orders that haven't joined the queue yet, soonest first.
-  const comingUp = newOrders.filter((order) => queuedAt(order) > now)
+  const comingUp = newOrders.filter((order) => isComingUp(order, now))
 
   // The queue, oldest first: the first is next up, the rest follow.
-  const [nextUp = null, ...then] = newOrders.filter((order) => queuedAt(order) <= now)
+  const [nextUp = null, ...then] = newOrders.filter((order) => !isComingUp(order, now))
 
   return { comingUp, nextUp, then, activeCount: then.length + (nextUp ? 1 : 0) }
 }

@@ -1,7 +1,9 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { useState, useSyncExternalStore } from "react"
 import { cn } from "@/lib/utils"
+import { createClient } from "@/lib/supabase/client"
 import { choiceLabels, getDrink } from "@/lib/menu"
 import {
   buildQueue,
@@ -33,27 +35,59 @@ export function BaristaScreen() {
   const now = useNow()
 
   return (
-    <main className="mx-auto w-full max-w-md px-5 pt-6 pb-16">
+    <main className="mx-auto w-full max-w-md px-5 pt-6 pb-10">
       <p className="text-sm font-semibold tracking-[0.25em] text-primary">IRTH · BARISTA</p>
       {now === null ? (
         <h1 className="invisible mt-2 text-4xl font-semibold">Loading</h1>
       ) : (
         <Board now={now} />
       )}
+      <SignOut />
     </main>
   )
 }
 
 function Board({ now }: { now: number }) {
-  const { orders, markReady } = useBaristaOrders(now)
-  const { comingUp, nextUp, then, activeCount } = buildQueue(orders, now)
+  const { orders, loadFailed, live, markReady, retry } = useBaristaOrders()
   const [expandedId, setExpandedId] = useState<string | null>(null)
   // The order waiting for "Yes, it's ready" in the confirmation.
   const [confirming, setConfirming] = useState<BaristaOrder | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [saveFailed, setSaveFailed] = useState(false)
 
-  const confirmReady = () => {
+  if (!orders) {
+    return loadFailed ? (
+      <div className="mt-6 rounded-2xl border bg-card p-5">
+        <p className="text-lg">Couldn&apos;t load the orders. Check the connection.</p>
+        <button
+          type="button"
+          onClick={retry}
+          className="mt-4 h-14 w-full rounded-full bg-primary text-lg font-semibold text-white active:bg-espresso"
+        >
+          Try again
+        </button>
+      </div>
+    ) : (
+      <h1 className="mt-2 text-4xl leading-tight font-semibold">Loading orders…</h1>
+    )
+  }
+
+  const { comingUp, nextUp, then, activeCount } = buildQueue(orders, now)
+
+  const openConfirm = (order: BaristaOrder) => {
+    setSaveFailed(false)
+    setConfirming(order)
+  }
+
+  const confirmReady = async () => {
     if (!confirming) return
-    markReady(confirming.id)
+    setSaving(true)
+    const saved = await markReady(confirming.id)
+    setSaving(false)
+    if (!saved) {
+      setSaveFailed(true)
+      return
+    }
     setConfirming(null)
     setExpandedId(null)
   }
@@ -64,13 +98,19 @@ function Board({ now }: { now: number }) {
         {activeCount} active {activeCount === 1 ? "order" : "orders"}
       </h1>
 
+      {!live && (
+        <p role="status" className="mt-3 rounded-xl bg-cappuccino px-4 py-2 text-sm font-medium">
+          Reconnecting… new orders may take a moment to appear.
+        </p>
+      )}
+
       {comingUp.length > 0 && <ComingUp orders={comingUp} />}
 
       {!nextUp ? (
         <AllCaughtUp />
       ) : (
         <>
-          <NextUp order={nextUp} now={now} onReady={() => setConfirming(nextUp)} />
+          <NextUp order={nextUp} now={now} onReady={() => openConfirm(nextUp)} />
 
           {then.length > 0 && (
             <section className="mt-8">
@@ -85,7 +125,7 @@ function Board({ now }: { now: number }) {
                     now={now}
                     expanded={expandedId === order.id}
                     onToggle={() => setExpandedId(expandedId === order.id ? null : order.id)}
-                    onReady={() => setConfirming(order)}
+                    onReady={() => openConfirm(order)}
                   />
                 ))}
               </ul>
@@ -97,11 +137,32 @@ function Board({ now }: { now: number }) {
       {confirming && (
         <ConfirmReady
           order={confirming}
+          saving={saving}
+          failed={saveFailed}
           onConfirm={confirmReady}
           onCancel={() => setConfirming(null)}
         />
       )}
     </>
+  )
+}
+
+function SignOut() {
+  const router = useRouter()
+  return (
+    <div className="mt-12 text-center">
+      <button
+        type="button"
+        onClick={async () => {
+          await createClient().auth.signOut()
+          router.replace("/barista/login")
+          router.refresh()
+        }}
+        className="text-sm text-muted-foreground underline underline-offset-4"
+      >
+        Sign out
+      </button>
+    </div>
   )
 }
 
@@ -200,7 +261,7 @@ function QueueRow({
 function OptionChips({ order, large }: { order: BaristaOrder; large?: boolean }) {
   return (
     <ul className="mt-4 flex flex-wrap gap-2">
-      {choiceLabels(order).map((option) => (
+      {choiceLabels(order, { scoops: "dot" }).map((option) => (
         <li
           key={option}
           className={cn(
@@ -233,10 +294,14 @@ function ReadyButton({ onClick, className }: { onClick: () => void; className?: 
 // "Mark Sara's Latte as ready?" — a second tap so orders aren't marked ready by accident.
 function ConfirmReady({
   order,
+  saving,
+  failed,
   onConfirm,
   onCancel,
 }: {
   order: BaristaOrder
+  saving: boolean
+  failed: boolean
   onConfirm: () => void
   onCancel: () => void
 }) {
@@ -255,13 +320,19 @@ function ConfirmReady({
         <h2 id="confirm-ready-title" className="text-3xl leading-tight font-semibold">
           Mark {order.staffName}&apos;s {drinkName(order)} as ready?
         </h2>
+        {failed && (
+          <p role="alert" className="mt-4 rounded-xl bg-cappuccino px-4 py-3 text-base font-medium">
+            Couldn&apos;t save that. Check the connection and try again.
+          </p>
+        )}
         <button
           type="button"
           autoFocus
+          disabled={saving}
           onClick={onConfirm}
-          className="mt-6 h-16 w-full rounded-full bg-primary text-xl font-semibold text-white transition active:scale-[0.98] active:bg-espresso"
+          className="mt-6 h-16 w-full rounded-full bg-primary text-xl font-semibold text-white transition active:scale-[0.98] active:bg-espresso disabled:opacity-70"
         >
-          Yes, it&apos;s ready
+          {saving ? "Saving…" : "Yes, it’s ready"}
         </button>
         <button
           type="button"
@@ -328,7 +399,7 @@ function drinkName(order: BaristaOrder) {
 // "Ordered 5 min ago", or "Scheduled for 2:30 pm" for scheduled orders.
 function orderTiming(order: BaristaOrder, now: number) {
   if (order.scheduledFor) return `Scheduled for ${formatDubaiTime(order.scheduledFor)}`
-  const minutes = Math.max(0, Math.floor((now - Date.parse(order.placedAt)) / 60_000))
+  const minutes = Math.max(0, Math.floor((now - Date.parse(order.createdAt)) / 60_000))
   if (minutes < 1) return "Ordered just now"
   if (minutes < 60) return `Ordered ${minutes} min ago`
   return `Ordered ${Math.floor(minutes / 60)} h ${minutes % 60} min ago`

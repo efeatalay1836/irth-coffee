@@ -73,12 +73,20 @@ export type Choices = {
 const labelOf = <T,>(options: Option<T>[], value: T) =>
   options.find((option) => option.value === value)?.label
 
-/** e.g. ["Oat", "Extra sugar (3 scoops)", "2 shots"] — only the options that apply. */
-export function choiceLabels(choices: Choices) {
+/**
+ * e.g. ["Oat", "Extra sugar (3 scoops)", "2 shots"] — only the options that apply.
+ * Pass `{ scoops: "dot" }` for "Extra sugar · 3 scoops" (used on the barista screen).
+ */
+export function choiceLabels(choices: Choices, { scoops = "brackets" }: { scoops?: "brackets" | "dot" } = {}) {
   const sugar = choices.sugar && labelOf(SUGAR_OPTIONS, choices.sugar)
+  const scoopsText = `${choices.scoops} scoops`
   return [
     choices.milk && labelOf(MILK_OPTIONS, choices.milk),
-    choices.sugar === "extra" && choices.scoops ? `${sugar} (${choices.scoops} scoops)` : sugar,
+    choices.sugar === "extra" && choices.scoops
+      ? scoops === "dot"
+        ? `${sugar} · ${scoopsText}`
+        : `${sugar} (${scoopsText})`
+      : sugar,
     choices.shots && labelOf(SHOT_OPTIONS, choices.shots),
   ].filter((label): label is string => !!label)
 }
