@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect } from "react"
 import { cn } from "@/lib/utils"
 import { describeChoices, getDrink } from "@/lib/menu"
 import { formatDubaiTime, useMyOrders, type OrderDetails } from "@/lib/orders"
@@ -7,6 +8,7 @@ import { useUserName } from "@/lib/user-name"
 
 // Full-screen "Thanks!" screen shown after an order is placed. While it's open it
 // checks the order's status every 5 seconds, so it changes when the barista marks it ready.
+// 20 minutes after it's ready the order is no longer shown, so the screen closes itself.
 export function OrderConfirmation({
   orderId,
   order,
@@ -22,7 +24,14 @@ export function OrderConfirmation({
   const name = useUserName()
   const drinkName = getDrink(order.slug)?.name ?? "drink"
   const myOrders = useMyOrders()
-  const isReady = myOrders?.find((mine) => mine.id === orderId)?.status === "ready"
+  const mine = myOrders?.find((candidate) => candidate.id === orderId)
+  const isReady = mine?.status === "ready"
+  // The latest check no longer includes this order: it was picked up a while ago.
+  const expired = myOrders !== null && !mine
+
+  useEffect(() => {
+    if (expired) onBack()
+  }, [expired, onBack])
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-y-auto bg-background px-6 py-12 text-center">

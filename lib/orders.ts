@@ -26,6 +26,16 @@ export type MyOrder = OrderDetails & {
 // How often to check for status changes.
 export const STATUS_CHECK_MS = 5_000
 
+// Ready orders stop being shown this long after they were marked ready.
+// Orders that are still "new" are always shown.
+export const READY_SHOWN_MINUTES = 20
+
+/** False once a ready order has been ready for more than 20 minutes. */
+export function isStillShown(order: MyOrder, now: number) {
+  if (order.status !== "ready" || !order.readyAt) return true
+  return now - Date.parse(order.readyAt) < READY_SHOWN_MINUTES * 60_000
+}
+
 // ---------- Talking to the database ----------
 
 type OrderRow = {
@@ -108,7 +118,10 @@ export async function getUsual(staffName: string): Promise<OrderDetails | null> 
 
 // ---------- React hooks ----------
 
-/** This device's orders, checked again every 5 seconds. `null` until the first answer arrives. */
+/**
+ * This device's orders, checked again every 5 seconds. `null` until the first answer arrives.
+ * Ready orders drop out 20 minutes after they were marked ready.
+ */
 export function useMyOrders() {
   const [orders, setOrders] = useState<MyOrder[] | null>(null)
 
@@ -117,7 +130,8 @@ export function useMyOrders() {
     async function check() {
       try {
         const latest = await getMyOrders()
-        if (!cancelled) setOrders(latest)
+        const now = Date.now()
+        if (!cancelled) setOrders(latest.filter((order) => isStillShown(order, now)))
       } catch {
         // Keep showing what we had; the next check will try again.
       }
