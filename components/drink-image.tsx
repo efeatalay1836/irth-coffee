@@ -25,9 +25,10 @@ export function DrinkImage({
 
   return (
     <div
-      // With no photo, the placeholder still needs the drink name for screen readers.
-      role={src ? undefined : "img"}
-      aria-label={src ? undefined : alt}
+      // With no photo, the placeholder still needs the drink name for screen readers
+      // (unless alt is empty because the name is already shown next to it).
+      role={src || !alt ? undefined : "img"}
+      aria-label={src || !alt ? undefined : alt}
       className={cn(
         "relative aspect-square w-full overflow-hidden rounded-lg bg-cappuccino",
         className

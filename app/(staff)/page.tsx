@@ -24,14 +24,18 @@ export default function Home() {
       <ul className="mt-4 grid grid-cols-3 gap-3">
         {DRINKS.map((drink) => (
           <li key={drink.slug}>
-            {/* Just the picture — the drink name is its alt text for screen readers */}
             <Link
               href={`/drink/${drink.slug}`}
-              className="block transition-transform active:scale-95"
+              className="flex flex-col gap-1.5 transition-transform active:scale-95"
             >
+              {/* Room for two lines, so every picture lines up even when a name wraps */}
+              <span className="flex min-h-[2.5em] items-end text-sm leading-tight font-semibold text-foreground">
+                {drink.name}
+              </span>
+              {/* The name above already labels the link, so the picture needs no alt text */}
               <DrinkImage
                 src={drink.image}
-                alt={drink.name}
+                alt=""
                 sizes="(max-width: 448px) 33vw, 150px"
                 className="rounded-2xl"
               />
